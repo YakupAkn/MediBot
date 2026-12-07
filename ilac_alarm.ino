@@ -321,7 +321,7 @@ String alarmsToString() {
 
 String listAlarms() {
   if (alN == 0) return "Kayıtlı alarm yok.";
-  String s = "📋 Alarmlar:\n";
+  String s = "Alarmlar:\n";
   for (int i = 0; i < alN; i++) {
     s += String(i + 1) + ") " + hhmm(alarms[i].h, alarms[i].m) + "  [" + alarms[i].label + "]";
     if (i < alN - 1) s += "\n";
@@ -474,8 +474,8 @@ void startAlarm(const String &label, int idx) {
   openSince = 0;
   activeIdx = idx;
   activeLabel = (label.length() > 0) ? label : "Doz";
-  String owner = "💊 İlaç zamanı! (" + activeLabel + ")\nKutuyu aç ya da butona bas.";
-  String yakin = "💊 İlaç zamanı (" + activeLabel + ")";
+  String owner = "İlaç zamanı! (" + activeLabel + ")\nKutuyu aç ya da butona bas.";
+  String yakin = "İlaç zamanı (" + activeLabel + ")";
   notifyAlarm(owner, yakin);
 }
 
@@ -486,7 +486,7 @@ void markTaken() {
   st = ALINDI;
   stStart = millis();
   snoozed = false;
-  notifyAll("✅ İlaç alındı: " + lastTaken);
+  notifyAll("İlaç alındı: " + lastTaken);
 }
 
 void snoozeAlarm() {
@@ -494,7 +494,7 @@ void snoozeAlarm() {
   snoozed = true;
   snoozeAt = millis() + ERTELE_MS;
   openSince = 0;
-  sendMsg(OWNER, "⏰ 10 dk ertelendi. (" + activeLabel + ")");
+  sendMsg(OWNER, "10 dk ertelendi. (" + activeLabel + ")");
 }
 
 void markMissed(bool timeout) {
@@ -502,7 +502,7 @@ void markMissed(bool timeout) {
   stStart = millis();
   snoozed = false;
   if (activeIdx >= 0 && activeIdx < alN) todayRes[activeIdx] = 2;
-  String m = "⚠️ Doz KAÇIRILDI! (" + activeLabel + ")";
+  String m = "Doz KAÇIRILDI! (" + activeLabel + ")";
   if (timeout) m += "\n15 dk içinde ilaç alınmadı.";
   notifyAll(m);
 }
@@ -560,9 +560,9 @@ bool bootWifi(unsigned long timeoutMs) {
 }
 
 void startWifiChange(const String &ssid, const String &pass) {
-  sendMsg(OWNER, "🔄 \"" + ssid + "\" ağına bağlanılıyor (3 deneme: 5, 15, 30 sn).\n"
+  sendMsg(OWNER, "\"" + ssid + "\" ağına bağlanılıyor (3 deneme: 5, 15, 30 sn).\n"
                  "Cihaz kısa süre çevrimdışı kalır, sonuç buraya gelecek.\n"
-                 "⚠️ Şifreni yazdığın mesajı sohbetten silmeyi unutma.");
+                 "Şifreni yazdığın mesajı sohbetten silmeyi unutma.");
   wcActive = true;
   wcReverting = false;
   wcAttempt = 0;
@@ -585,7 +585,7 @@ void wifiChangeTick(unsigned long now) {
       wcActive = false;
       wifiWasUp = true;
       wifiDownSince = 0;
-      sendMsg(OWNER, "✅ Yeni ağa bağlandı: " + wifiSSID);
+      sendMsg(OWNER, "Yeni ağa bağlandı: " + wifiSSID);
       return;
     }
     if (now - wcStart > WC_WINDOW_MS[wcAttempt]) {
@@ -604,7 +604,7 @@ void wifiChangeTick(unsigned long now) {
       wcActive = false;
       wifiWasUp = true;
       wifiDownSince = 0;
-      sendMsg(OWNER, "❌ Yeni ağa bağlanılamadı (3 deneme). Eski ağa dönüldü: " + wifiSSID);
+      sendMsg(OWNER, "Yeni ağa bağlanılamadı (3 deneme). Eski ağa dönüldü: " + wifiSSID);
     } else if (now - wcStart > WC_REVERT_MS) {
       wcActive = false;
       wifiWasUp = false;
@@ -619,9 +619,9 @@ void wifiChangeTick(unsigned long now) {
 String calText(unsigned long el) {
   long left = (long)CAL_PHASE_MS - (long)el;
   if (left < 0) left = 0;
-  String m = "🎚 Eşik ayarı\n";
+  String m = "Eşik ayarı\n";
   m += "Tur " + String(calRound + 1) + "/" + String(CAL_ROUNDS) + "\n";
-  m += (calPhase == 0) ? "👉 KUTUYU KAPAT" : "👉 KUTUYU AÇ";
+  m += (calPhase == 0) ? "KUTUYU KAPAT" : "KUTUYU AÇ";
   m += "\nKalan: " + String((left + 999) / 1000) + " sn";
   if (el < CAL_SETTLE_MS) m += " (hazırlan, ölçüm birazdan başlar)";
   else m += " (ölçülüyor)";
@@ -648,7 +648,7 @@ void startCalibration() {
 void cancelCalibration(const String &why) {
   calActive = false;
   calMsgId = 0;
-  sendMsg(OWNER, "🚫 Eşik ayarı iptal edildi. " + why + " Eski değerler korundu.");
+  sendMsg(OWNER, "Eşik ayarı iptal edildi. " + why + " Eski değerler korundu.");
 }
 
 int avg3(const int *a) { return (a[0] + a[1] + a[2]) / 3; }
@@ -665,17 +665,17 @@ void calFinish() {
   int diff = abs(oAvg - cAvg);
   String m;
   if (diff < CAL_MIN_DIFF) {
-    m = "❌ Açık/kapalı farkı çok az (" + String(diff) + "). LDR kablosunu ve ışığı kontrol et.\n"
+    m = "Açık/kapalı farkı çok az (" + String(diff) + "). LDR kablosunu ve ışığı kontrol et.\n"
         "Eski değerler korundu. Tekrar: /esik";
   } else if (cSp > diff / 2 || oSp > diff / 2) {
-    m = "❌ Ölçümler tutarsız (kapalı ±" + String(cSp) + ", açık ±" + String(oSp) + ").\n"
+    m = "Ölçümler tutarsız (kapalı ±" + String(cSp) + ", açık ±" + String(oSp) + ").\n"
         "Kutuyu her turda tam aç/kapat. Eski değerler korundu. Tekrar: /esik";
   } else {
     int es = constrain(diff / 2, 100, 2000);
     ldrEsik = es;
     ldrBase = cAvg;
     prefs.putInt("esik", es);
-    m = "✅ Eşik ayarı tamam\n";
+    m = "Eşik ayarı tamam\n";
     m += "Kapalı: " + String(cAvg) + "\nAçık: " + String(oAvg) + "\n";
     m += "Yeni eşik: " + String(es);
   }
@@ -724,7 +724,7 @@ void calTick(unsigned long now) {
 
 String helpText() {
   return String(
-    "🤖 MediBot v" FW_VERSION "\n"
+    "MediBot v" FW_VERSION "\n"
     "/aldim - İlacı aldım\n"
     "/ertele - 10 dk ertele\n"
     "/durum - Durum özeti\n"
@@ -740,7 +740,7 @@ String helpText() {
 }
 
 String debugInfo() {
-  String m = "🐞 Debug\n";
+  String m = "Debug\n";
   m += "Sürüm: " FW_VERSION " (" BOARD_NAME ")\n";
   m += "Uptime: " + String(millis() / 1000) + " sn\n";
   m += "Boş heap: " + String(ESP.getFreeHeap()) + " byte\n";
@@ -758,36 +758,36 @@ String debugInfo() {
 }
 
 void cmdDurum() {
-  String m = "📊 MediBot v" FW_VERSION "\n";
+  String m = "MediBot v" FW_VERSION "\n";
   m += "Son alım: " + lastTaken + "\n";
   m += "Alarmlar: " + alarmsToString() + "\n";
   switch (st) {
-    case ALARM:     m += "Durum: 🔔 alarm çalıyor (" + activeLabel + ")"; break;
-    case ALINDI:    m += "Durum: ✅ alındı"; break;
-    case KACIRILDI: m += "Durum: ⚠️ kaçırıldı"; break;
-    default:        m += snoozed ? "Durum: ⏰ ertelendi" : "Durum: ⏳ bekleniyor"; break;
+    case ALARM:     m += "Durum: alarm çalıyor (" + activeLabel + ")"; break;
+    case ALINDI:    m += "Durum: alındı"; break;
+    case KACIRILDI: m += "Durum: kaçırıldı"; break;
+    default:        m += snoozed ? "Durum: ertelendi" : "Durum: bekleniyor"; break;
   }
   m += "\nWiFi: ";
   m += (WiFi.status() == WL_CONNECTED) ? ("bağlı (" + String(WiFi.RSSI()) + " dBm)") : String("yok");
   m += "\nEşik: " + String(ldrEsik) + " (taban " + String(ldrBase) + ")";
-  if (debugMode) m += "\n🐞 Debug açık";
+  if (debugMode) m += "\nDebug açık";
   sendMsg(OWNER, m);
 }
 
 String todayText() {
   struct tm t;
-  if (!getLocalTime(&t, 0)) return "⏳ Saat henüz alınamadı.";
+  if (!getLocalTime(&t, 0)) return "Saat henüz alınamadı.";
   if (alN == 0) return "Bugün için alarm yok.";
   int nowM = t.tm_hour * 60 + t.tm_min;
-  String s = "📅 Bugün:\n";
+  String s = "Bugün:\n";
   for (int i = 0; i < alN; i++) {
     int am = alarms[i].h * 60 + alarms[i].m;
     String icon;
-    if (st == ALARM && activeIdx == i) icon = "🔔";
-    else if (todayRes[i] == 1) icon = "✅";
-    else if (todayRes[i] == 2) icon = "⚠️";
-    else if (am > nowM) icon = "⏳";
-    else icon = "❔";
+    if (st == ALARM && activeIdx == i) icon = "";
+    else if (todayRes[i] == 1) icon = "";
+    else if (todayRes[i] == 2) icon = "";
+    else if (am > nowM) icon = "";
+    else icon = "";
     s += hhmm(alarms[i].h, alarms[i].m) + " [" + alarms[i].label + "] " + icon;
     if (i < alN - 1) s += "\n";
   }
@@ -799,7 +799,7 @@ void handleDialogMessage(String text) {
   dialogLast = millis();
   if (text == "/iptal") {
     dialogState = DIALOG_NONE;
-    sendMsg(OWNER, "🚫 İşlem iptal edildi.");
+    sendMsg(OWNER, "İşlem iptal edildi.");
     return;
   }
 
@@ -811,37 +811,37 @@ void handleDialogMessage(String text) {
       if (dialogName.length() == 0) dialogName = "Doz";
       if (dialogName.length() > 15) dialogName = dialogName.substring(0, 15);
       dialogState = DIALOG_WAIT_COUNT;
-      sendMsg(OWNER, "💊 Kaç doz? (1-" + String(MAX_AL - alN) + ")");
+      sendMsg(OWNER, "Kaç doz? (1-" + String(MAX_AL - alN) + ")");
       break;
     }
     case DIALOG_WAIT_COUNT: {
       int freeSlots = MAX_AL - alN;
       if (!allDigits(text)) {
-        sendMsg(OWNER, "❌ Sayı gir. Örnek: 2 (1-" + String(freeSlots) + ")");
+        sendMsg(OWNER, "Sayı gir. Örnek: 2 (1-" + String(freeSlots) + ")");
         return;
       }
       int c = text.toInt();
       if (c < 1 || c > freeSlots) {
-        sendMsg(OWNER, "❌ 1-" + String(freeSlots) + " arası bir sayı gir. Boş yer: " + String(freeSlots));
+        sendMsg(OWNER, "1-" + String(freeSlots) + " arası bir sayı gir. Boş yer: " + String(freeSlots));
         return;
       }
       dialogCount = (uint8_t)c;
       dialogCurrent = 0;
       dialogState = DIALOG_WAIT_TIME;
-      sendMsg(OWNER, "⏰ 1. doz saati? (örn. 09:30 veya 9.30)");
+      sendMsg(OWNER, "1. doz saati? (örn. 09:30 veya 9.30)");
       break;
     }
     case DIALOG_WAIT_TIME: {
       uint8_t h = 0, m = 0;
       if (!parseTimeFlexible(text, h, m)) {
-        sendMsg(OWNER, "❌ Geçersiz saat. Örnek: 09:30");
+        sendMsg(OWNER, "Geçersiz saat. Örnek: 09:30");
         return;
       }
       dialogHours[dialogCurrent] = h;
       dialogMinutes[dialogCurrent] = m;
       dialogCurrent++;
       if (dialogCurrent < dialogCount) {
-        sendMsg(OWNER, "⏰ " + String(dialogCurrent + 1) + ". doz saati? (örn. 09:30)");
+        sendMsg(OWNER, String(dialogCurrent + 1) + ". doz saati? (örn. 09:30)");
       } else {
         for (int i = 0; i < dialogCount; i++) {
           String lbl = dialogName;
@@ -854,18 +854,18 @@ void handleDialogMessage(String text) {
         }
         saveAlarms();
         dialogState = DIALOG_NONE;
-        sendMsg(OWNER, "✅ Kaydedildi.\n" + listAlarms());
+        sendMsg(OWNER, "Kaydedildi.\n" + listAlarms());
       }
       break;
     }
     case DIALOG_WAIT_WIFI_SSID: {
       if (text.length() == 0 || text.length() > 32) {
-        sendMsg(OWNER, "❌ Ağ adı 1-32 karakter olmalı.");
+        sendMsg(OWNER, "Ağ adı 1-32 karakter olmalı.");
         return;
       }
       dialogWifiSSID = text;
       dialogState = DIALOG_WAIT_WIFI_PASS;
-      sendMsg(OWNER, "🔑 Ağ şifresi? (şifresiz ağ için - yaz)");
+      sendMsg(OWNER, "Ağ şifresi? (şifresiz ağ için - yaz)");
       break;
     }
     case DIALOG_WAIT_WIFI_PASS: {
@@ -907,10 +907,10 @@ void handleText(String text) {
     sendMsg(OWNER, helpText());
   } else if (text == "/aldim") {
     if (st == ALARM || st == KACIRILDI || (st == BEKLE && snoozed)) markTaken();
-    else sendMsg(OWNER, "ℹ️ Şu an aktif alarm yok.");
+    else sendMsg(OWNER, "Şu an aktif alarm yok.");
   } else if (text == "/ertele") {
     if (st == ALARM) snoozeAlarm();
-    else sendMsg(OWNER, "ℹ️ Şu an çalan alarm yok.");
+    else sendMsg(OWNER, "Şu an çalan alarm yok.");
   } else if (text == "/durum") {
     cmdDurum();
   } else if (text == "/liste") {
@@ -919,21 +919,21 @@ void handleText(String text) {
     sendMsg(OWNER, todayText());
   } else if (text == "/iptal") {
     if (calActive) cancelCalibration("");
-    else sendMsg(OWNER, "ℹ️ İptal edilecek işlem yok.");
+    else sendMsg(OWNER, "İptal edilecek işlem yok.");
   } else if (text == "/ekle") {
     if (alN >= MAX_AL) {
-      sendMsg(OWNER, "❌ Alarm listesi dolu (" + String(MAX_AL) + "). Önce /sil ile birini sil.");
+      sendMsg(OWNER, "Alarm listesi dolu (" + String(MAX_AL) + "). Önce /sil ile birini sil.");
     } else {
       dialogState = DIALOG_WAIT_NAME;
       dialogLast = now;
-      sendMsg(OWNER, "✏️ Alarm ismi? (örn. Sabah)\nVazgeçmek için /iptal");
+      sendMsg(OWNER, "Alarm ismi? (örn. Sabah)\nVazgeçmek için /iptal");
     }
   } else if (text == "/sil" || text.startsWith("/sil ")) {
     String arg = text.substring(4);
     arg.trim();
     int idx = allDigits(arg) ? arg.toInt() : 0;
     if (idx < 1 || idx > alN) {
-      sendMsg(OWNER, "❌ Geçersiz numara. Örnek: /sil 2 (liste için /liste)");
+      sendMsg(OWNER, "Geçersiz numara. Örnek: /sil 2 (liste için /liste)");
     } else {
       int k = idx - 1;
       String removed = hhmm(alarms[k].h, alarms[k].m) + " [" + alarms[k].label + "]";
@@ -946,7 +946,7 @@ void handleText(String text) {
       if (activeIdx == k) activeIdx = -1;
       else if (activeIdx > k) activeIdx--;
       saveAlarms();
-      sendMsg(OWNER, "🗑 Silindi: " + removed + "\n" + listAlarms());
+      sendMsg(OWNER, "Silindi: " + removed + "\n" + listAlarms());
     }
   } else if (text == "/saat" || text.startsWith("/saat ")) {
     String arg = text.substring(5);
@@ -973,35 +973,35 @@ void handleText(String text) {
     }
     if (bad.length() > 0 || cnt == 0) {
       String why = (cnt == 0 && bad.length() == 0) ? String("saat girilmedi") : ("hatalı: " + bad);
-      sendMsg(OWNER, "❌ Alarmlar değişmedi (" + why + "). Örnek: /saat 09:00 21:00");
+      sendMsg(OWNER, "Alarmlar değişmedi (" + why + "). Örnek: /saat 09:00 21:00");
     } else {
       alN = 0;
       activeIdx = -1;
       for (int i = 0; i < cnt; i++) addAlarmRaw(th[i], tmn[i], "Doz" + String(i + 1));
       saveAlarms();
-      sendMsg(OWNER, "✅ Kaydedildi.\n" + listAlarms());
+      sendMsg(OWNER, "Kaydedildi.\n" + listAlarms());
     }
   } else if (text == "/ayarlar") {
-    long id = tgSendKb(OWNER, "⚙️ Ayarlar", String(KB_AYAR));
-    if (id == 0) sendMsg(OWNER, "⚙️ Ayarlar: /wifi (WiFi ağı), /esik (eşik ayarı), /debug on|off");
+    long id = tgSendKb(OWNER, "Ayarlar", String(KB_AYAR));
+    if (id == 0) sendMsg(OWNER, "Ayarlar: /wifi (WiFi ağı), /esik (eşik ayarı), /debug on|off");
   } else if (text == "/wifi") {
     if (wcActive) {
-      sendMsg(OWNER, "⏳ WiFi değişimi zaten sürüyor.");
+      sendMsg(OWNER, "WiFi değişimi zaten sürüyor.");
     } else {
       dialogState = DIALOG_WAIT_WIFI_SSID;
       dialogLast = now;
-      sendMsg(OWNER, "📶 Yeni WiFi ağ adı (SSID)?\nVazgeçmek için /iptal");
+      sendMsg(OWNER, "Yeni WiFi ağ adı (SSID)?\nVazgeçmek için /iptal");
     }
   } else if (text == "/esik" || text.startsWith("/esik ")) {
     String arg = text.substring(5);
     arg.trim();
     arg.toLowerCase();
     if (arg == "durum") {
-      sendMsg(OWNER, "🎚 Eşik: " + String(ldrEsik) + "\nTaban: " + String(ldrBase) + "\nŞu an LDR: " + String(lastLdrVal));
+      sendMsg(OWNER, "Eşik: " + String(ldrEsik) + "\nTaban: " + String(ldrBase) + "\nŞu an LDR: " + String(lastLdrVal));
     } else if (calActive) {
-      sendMsg(OWNER, "⏳ Eşik ayarı zaten sürüyor. İptal için /iptal");
+      sendMsg(OWNER, "Eşik ayarı zaten sürüyor. İptal için /iptal");
     } else if (st != BEKLE || snoozed || wcActive) {
-      sendMsg(OWNER, "❌ Alarm veya WiFi işlemi sırasında eşik ayarı yapılamaz.");
+      sendMsg(OWNER, "Alarm veya WiFi işlemi sırasında eşik ayarı yapılamaz.");
     } else {
       startCalibration();
     }
@@ -1011,20 +1011,20 @@ void handleText(String text) {
     arg.toLowerCase();
     if (text == "/debugtoggle") {
       debugMode = !debugMode;
-      sendMsg(OWNER, debugMode ? "🐞 Debug AÇILDI. Reboot'ta kapanır." : "🐞 Debug KAPATILDI.");
+      sendMsg(OWNER, debugMode ? "Debug AÇILDI. Reboot'ta kapanır." : "Debug KAPATILDI.");
       if (debugMode) sendMsg(OWNER, debugInfo());
     } else if (arg == "on") {
       debugMode = true;
-      sendMsg(OWNER, "🐞 Debug AÇILDI. Reboot'ta kapanır.");
+      sendMsg(OWNER, "Debug AÇILDI. Reboot'ta kapanır.");
       sendMsg(OWNER, debugInfo());
     } else if (arg == "off") {
       debugMode = false;
-      sendMsg(OWNER, "🐞 Debug KAPATILDI.");
+      sendMsg(OWNER, "Debug KAPATILDI.");
     } else {
       sendMsg(OWNER, "Kullanım: /debug on veya /debug off");
     }
   } else {
-    sendMsg(OWNER, "❓ Bilinmeyen komut. /help yaz.");
+    sendMsg(OWNER, "Bilinmeyen komut. /help yaz.");
   }
 }
 
@@ -1064,7 +1064,7 @@ void printBanner() {
 }
 
 String welcomeText() {
-  String m = "🤖 MediBot v" FW_VERSION " hazır!\n";
+  String m = "MediBot v" FW_VERSION " hazır!\n";
   m += "Kart: " BOARD_NAME "\n";
   m += "Alarmlar: " + alarmsToString() + "\n";
   m += "Komutlar için /help";
@@ -1196,7 +1196,7 @@ void loop() {
         unsigned long downFor = (wifiDownSince > 0) ? (now - wifiDownSince) : 0;
         wifiDownSince = 0;
         if (!readyAnnounced) onFirstOnline();
-        else if (downFor > 30000) sendMsg(OWNER, "📶 WiFi geri bağlandı (" + String(downFor / 60000) + " dk kesinti).");
+        else if (downFor > 30000) sendMsg(OWNER, "WiFi geri bağlandı (" + String(downFor / 60000) + " dk kesinti).");
       }
       if (!ntpConfigured) {
         configTime(UTC_OFFSET_SN, 0, "pool.ntp.org", "time.google.com");
@@ -1284,7 +1284,7 @@ void loop() {
   calTick(now);
   if (dialogState != DIALOG_NONE && now - dialogLast > DIALOG_TIMEOUT_MS) {
     dialogState = DIALOG_NONE;
-    sendMsg(OWNER, "⌛ İşlem zaman aşımına uğradı, iptal edildi.");
+    sendMsg(OWNER, "İşlem zaman aşımına uğradı, iptal edildi.");
   }
 
   // LCD
