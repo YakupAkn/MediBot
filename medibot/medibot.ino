@@ -69,6 +69,10 @@
 #include <Preferences.h>
 #include <Wire.h>
 #include <time.h>
+#include <WiFiProv.h>
+#include <esp_wifi.h>
+#include <esp_bt.h>
+#include <esp_coexist.h>
 
 #include "secrets.h"
 
@@ -90,6 +94,7 @@
   #define PIN_BLUE  D0
   #define PIN_RED   D1
   #define PIN_BUZ   D4
+  #define PIN_BTN   0
   #define LDR_ESIK_VARSAYILAN  500
 #elif defined(BOARD_ESP32_DEVKIT)
   #define BOARD_NAME "ESP32 DevKit"
@@ -97,12 +102,21 @@
   #define PIN_BLUE  25
   #define PIN_RED   26
   #define PIN_BUZ   27
+  #define PIN_BTN   0
   #define LDR_ESIK_VARSAYILAN  800
 #else
   #error "bu sefer kartı seçmedin... senle çok işimiz var bence"
 #endif
 
 #define LCD_ADDR 0x27
+
+// BLE Provisioning değişkenleri
+bool provActive = false;
+String provPoP = "";
+String serverUrl = "";
+String regKey = "";
+unsigned long btnPressStart = 0;
+bool btnHandled = false;
 
 // ayarlar burda istersen oyna ama sakın bozma
 const unsigned long ACIK_SURE_MS   = 1500;
@@ -417,6 +431,104 @@ String jsonEscape(const String &s) {
   #define JDOC(name) DynamicJsonDocument name(3072)
 #endif
 
+// BLE Provisioning Yardımcıları
+String getOrGeneratePoP() {
+  String p = prefs.getString("pop", "");
+  if (p.length() == 0) {
+    const char popAlpha[] = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+    p = "";
+    for (int i = 0; i < 8; i++) {
+      p += popAlpha[esp_random() % (sizeof(popAlpha) - 1)];
+    }
+    prefs.putString("pop", p);
+  }
+  return p;
+}
+
+void stopProvisioningMode() {
+  if (!provActive) return;
+  provActive = false;
+  WiFiProv.end();
+  btStop();
+  esp_bt_controller_disable();
+  esp_bt_controller_deinit();
+  Serial.println("BLE Provisioning sonlandirildi ve BLE bellegi serbest birakildi.");
+}
+
+esp_err_t customProvHandler(uint8_t *in_buf, ssize_t in_len, uint8_t **out_buf, ssize_t *out_len, void *priv_data) {
+  if (in_buf && in_len > 0) {
+    String payload = String((char*)in_buf).substring(0, in_len);
+    JDOC(doc);
+    if (!deserializeJson(doc, payload)) {
+      String newUrl = doc["server_url"] | "";
+      String newRegKey = doc["reg_key"] | "";
+      if (newUrl.length() > 0) {
+        newUrl.trim();
+        if (newUrl != serverUrl) {
+          serverUrl = newUrl;
+          prefs.putString("srv_url", serverUrl);
+          // Sunucu adresi değişti, eski cihaz anahtarını sil!
+          devKey = "";
+          prefs.remove("dkey");
+        }
+      }
+      if (newRegKey.length() > 0) {
+        regKey = newRegKey.trim();
+        prefs.putString("reg_key", regKey);
+      }
+    }
+  }
+  const char *resp = "{\"status\":\"ok\"}";
+  *out_len = strlen(resp);
+  *out_buf = (uint8_t *)strdup(resp);
+  return ESP_OK;
+}
+
+void SysProvEvent(arduino_event_t *sys_event) {
+  switch (sys_event->event_id) {
+    case ARDUINO_EVENT_WIFI_PROV_CRED_RECV:
+      Serial.println("Wi-Fi bilgileri alindi.");
+      break;
+    case ARDUINO_EVENT_WIFI_PROV_CRED_SUCCESS:
+      Serial.println("Wi-Fi basariyla baglandi, provisioning tamamlandi.");
+      wifiSSID = WiFi.SSID();
+      wifiPass = WiFi.psk();
+      prefs.putString("ssid", wifiSSID);
+      prefs.putString("pass", wifiPass);
+      stopProvisioningMode();
+      break;
+    case ARDUINO_EVENT_WIFI_PROV_CRED_FAIL:
+      Serial.println("Wi-Fi baglanti hatasi.");
+      break;
+    default:
+      break;
+  }
+}
+
+void startProvisioningMode() {
+  if (provActive) return;
+  provActive = true;
+  provPoP = getOrGeneratePoP();
+  String serviceName = "PROV_" + devId;
+
+  WiFi.onEvent(SysProvEvent);
+  WiFiProv.provideCustomData("custom-config", customProvHandler);
+
+  WiFiProv.beginProvision(
+    WIFI_PROV_SCHEME_BLE,
+    WIFI_PROV_SCHEME_HANDLER_FREE_BTDM,
+    WIFI_PROV_SECURITY_1,
+    provPoP.c_str(),
+    serviceName.c_str()
+  );
+
+  Serial.println("=====================================");
+  Serial.println("BLE PROVISIONING MODU ACIK");
+  Serial.println("Cihaz Adi : " + serviceName);
+  Serial.println("PoP Kodu  : " + provPoP);
+  Serial.println("=====================================");
+}
+
 // sunucuya tek bir istek atan fonksiyon. döner: http kodu (ulaşamazsa -1)
 // kayit = true ise /register için gizli reg_key'i de ekliyorum
 int httpCall(const char *method, const String &path, const String &body, String &resp, bool kayit) {
@@ -425,13 +537,13 @@ int httpCall(const char *method, const String &path, const String &body, String 
   WiFiClient wc;
   HTTPClient http;
   http.setReuse(false);           // baglantiyi acik birakma
-  if (!http.begin(wc, String(SERVER_URL) + path)) { srvLastCode = -1; return -1; }
+  if (!http.begin(wc, serverUrl + path)) { srvLastCode = -1; return -1; }
   http.setConnectTimeout(1500);   // sunucu kapalıysa en fazla 1.5 sn bekle, daha fazla bekletme beni
   http.setTimeout(3000);
   http.addHeader("Content-Type", "application/json");
   http.addHeader("Connection", "close");
   http.addHeader("X-Fw", FW_VERSION);
-  if (kayit) http.addHeader("X-Reg-Key", REG_KEY);
+  if (kayit) http.addHeader("X-Reg-Key", regKey);
   if (devKey.length() > 0) {
     http.addHeader("X-Device-Id", devId);
     http.addHeader("X-Device-Key", devKey);
@@ -1220,6 +1332,7 @@ void setup() {
   pinMode(PIN_BLUE, OUTPUT);
   pinMode(PIN_RED, OUTPUT);
   pinMode(PIN_BUZ, OUTPUT);
+  pinMode(PIN_BTN, INPUT_PULLUP);
   digitalWrite(PIN_BLUE, LOW);
   digitalWrite(PIN_RED, LOW);
   digitalWrite(PIN_BUZ, LOW);
@@ -1234,6 +1347,9 @@ void setup() {
   delay(1800);
 
   prefs.begin("ilac", false);
+
+  serverUrl = prefs.getString("srv_url", SERVER_URL);
+  regKey = prefs.getString("reg_key", REG_KEY);
 
   // cihaz kimliğim: mac adresinden çıkıyor, her kartta farklı olur (MB-XXXXXXXXXXXX)
   uint64_t mac = ESP.getEfuseMac();
@@ -1251,12 +1367,20 @@ void setup() {
   wifiSSID = (savedSSID.length() > 0) ? savedSSID : String(WIFI_SSID);
   wifiPass = (savedPass.length() > 0) ? savedPass : String(WIFI_PASS);
 
+  if (savedSSID.length() == 0) {
+    startProvisioningMode();
+  }
+
   // adım 1: wi-fi
   lcdLine(0, "1/4 WiFi");
   bool online = bootWifi(15000);
   lcdLine(1, online ? "WiFi: OK" : "WiFi: YOK");
   Serial.println(online ? "WiFi: OK" : "WiFi: YOK");
   delay(500);
+
+  if (!online && savedSSID.length() > 0) {
+    startProvisioningMode();
+  }
 
   // adım 2: saat (internetten alıyorum)
   lcdLine(0, "2/4 Saat");
@@ -1352,6 +1476,21 @@ void loop() {
     checkAlarms(t);
   }
 
+  // Butona uzun basma (3 sn) kontrolü -> Kurulum Moduna gir
+  if (digitalRead(PIN_BTN) == LOW) {
+    if (btnPressStart == 0) {
+      btnPressStart = now;
+      btnHandled = false;
+    } else if (!btnHandled && (now - btnPressStart > 3000)) {
+      btnHandled = true;
+      Serial.println("Butona 3 saniye basildi -> Kurulum Modu baslatiliyor...");
+      startProvisioningMode();
+    }
+  } else {
+    btnPressStart = 0;
+    btnHandled = false;
+  }
+
   // erteleme süresi bitti, tekrar çal
   if (snoozed && st == BEKLE && now > snoozeAt) {
     startAlarm(activeLabel, activeIdx);
@@ -1437,7 +1576,10 @@ void loop() {
     String l0 = String(b) + (WiFi.status() != WL_CONNECTED ? " NoNet" : (srvOnline ? "  WiFi" : "  NoSv"));
     String l1 = "";
 
-    if (calActive) {
+    if (provActive && st != ALARM) {
+      l0 = "PROV: " + devId;
+      l1 = "PoP: " + provPoP;
+    } else if (calActive) {
       unsigned long el = now - calPhaseStart;
       long left = (long)CAL_PHASE_MS - (long)el;
       if (left < 0) left = 0;
