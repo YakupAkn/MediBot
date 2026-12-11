@@ -269,6 +269,7 @@ class Bot:
             "/yakin_cikar": self.c_yakin_cikar, "/rapor": self.c_rapor,
             "/admin": self.c_admin, "/engelle": self.c_engelle,
             "/engeli_kaldir": self.c_engeli_kaldir, "/sil_cihaz": self.c_sil_cihaz,
+            "/duyuru": self.c_duyuru,
         }
         if cmd in handlers:
             return handlers[cmd](chat, arg)
@@ -435,7 +436,23 @@ class Bot:
             return self.say(chat, "Bu komut sadece yönetici içindir.")
         cur = self.db.q("DELETE FROM devices WHERE device_id=?", (arg,))
         self.say(chat, "🗑 Cihaz silindi." if cur.rowcount else "Cihaz bulunamadı.")
-
+    
+    def c_duyuru(self, chat, arg):
+        if not self.is_admin(chat):
+            return self.say(chat, "Bu komut sadece yönetici içindir.")
+        if not arg:
+            return self.say(chat, "Kullanım: /duyuru Mesajınız")
+        users = self.db.all("SELECT chat_id FROM users WHERE engelli=0")
+        basarili, hatali = 0, 0
+        for u in users:
+            if u["chat_id"] == self.admin:
+                continue
+            if self.say(u["chat_id"], f"📢 Duyuru:\n{arg}"):
+                basarili += 1
+            else:
+                hatali += 1
+            time.sleep(0.05)  # Telegram spam limitine takılmamak için kısa bekleme
+        self.say(chat, f"Duyuru tamamlandı.\nİletilen: {basarili} | Başarısız: {hatali}")
 
 def poll_loop(tg, bot, stop):
     offset = 0

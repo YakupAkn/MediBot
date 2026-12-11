@@ -1,4 +1,19 @@
 secrets.h
+config.json
 *.bak
 build/
 .vscode/
+
+# SQLite
+*.db
+*.db-shm
+*.db-wal
+*.db-journal
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+.pytest_cache/

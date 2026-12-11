@@ -1,18 +1,32 @@
 /*
   MediBot:
-  merhaba dostum, demek kodu okumaya geldin gel sana yardım edeyim benimle gel
-  Surum: 1.5.38
+  merhaba dostum, demek kodu okumaya geldin, hoş geldin gel otur şöyle, bu sefer neler değişti anlatayım sana
+  Surum: v2.1.17
   ---------------------------------------------------------------------------
   iki kart destekliyoruz:
     - Deneyap Kart 1A v2
     - ESP32 DevKit (30/38 pin, WROOM-32)
 
-  bunları indirmezsen muhtemelen çalışmaz, ben indirdiğim için bilmyorum :/
-    - UniversalTelegramBot (Brian Lough)
-    - ArduinoJson (v6 veya v7)
+  bunları indirmezsen muhtemelen çalışmaz, ben indirdiğim için bilmiyorum :/
+    - ArduinoJson (v6 veya v7, ikisinde de derlenir)
     - LiquidCrystal I2C (Frank de Brabander)
+  UniversalTelegramBot artık YOK dostum, kütüphane yöneticisinden kaldırabilirsin bile, gözümüz arkada kalmasın
+  HTTPClient zaten ESP32 ile beraber geliyor, onun için bir şey indirmene gerek yok
 
-  knki tek yapman gereken istediğini yorum satırından çıkarmak iki kart ile kullanmaya çalışırsan program patlamasın diye hata kontrolü ekledim
+  knki tek yapman gereken istediğin kartı yorum satırından çıkarmak. iki kart ile kullanmaya çalışırsan program patlamasın diye hata kontrolü ekledim
+
+
+  NASIL ÇALIŞIYOR? (v2 ile her şey değişti, dikkatli oku)
+  -------------------------------------------
+  eskiden cihaz direkt telegram ile konuşuyordu. artık konuşmuyor
+  bilgisayarda server.py çalışıyor, cihaz onunla konuşuyor, o da telegram ile konuşuyor.
+  neden mi? tek bir bot ile birsürü insan kendi cihazını kullanabilsin diye. (jüri *ben yeni aldım nasıl kuracağım* derse cevabımız hazır)
+
+  kurulum, adım adım:
+    1) bilgisayarda server.py'yi çalıştır (config.json'a bot token, admin_id, reg_key yazmayı unutma)
+    2) secrets.h dosyasına SERVER_URL ve REG_KEY'i yaz (secrets.example.h diye örnek koydum, ona bak)
+    3) kodu yükle. cihaz açılınca sunucuya kayıt olur ve LCD'de BAGLAN KODU çıkar (ABC-123 gibi)
+    4) telegramda botuna  /baglan ABC-123  yaz. bitti! cihaz artık senin :)
 
 
   BAGLANTILAR
@@ -31,25 +45,25 @@
     Buzzer (+): GPIO27, (-): GND
     LCD I2C: SDA=GPIO21, SCL=GPIO22
 
-  NOT: Kimlik bilgileri secrets.h dosyasinda tutulur.
+  NOT: Wi-Fi ve sunucu bilgileri secrets.h dosyasinda tutulur. o dosyayı kimseyle paylaşma, github'a da atma!
 
-  SURUM NOTLARI 1.5.38
-  evet bu kadar ilerledim 1.4 e kadar 1.2 --> 1.3 diye gittim 1.4 de ise 1.4.2 --> 1.4.3 e geçtim ve son olarak küçük kısımlar için ise çift hane.
+  SURUM NOTLARI 2.1.17
+  1.x dönemi cihazın telegram ile direkt konuştuğu dönemdi (1.2 --> 1.3 --> 1.4 --> 1.4.2 --> 1.4.3 --> küçük kısımlar için çift hane).
+  2.0 sunucu dönemi başladı, 2.1 ile kuyruk ve yeniden deneme geldi, .17 de aradaki bin tane hata düzeltmesi :D
   -------------------
-  - Dakika kaybi hatasi duzeltildi (parseTimeFlexible)
-  - WiFi islemleri artik bloklamiyor (alarm/LED/buzzer WiFi yokken calisir)
-  - /ayarlar -> WiFi degistirme (3 deneme: 5/15/30 sn, basarisizsa eski aga don)
-  - /esik: Telegram'dan LDR esik kalibrasyonu (2 durum x 15 sn x 3 tur = 90 sn)
-  - Alarm mesajinda butonlar, komut menusu, durumlu /bugun
-  - Debug sayfalari ve /debug bilgisi calisiyor
-  - Diyalog zaman asimi, /saat dogrulama, slot kontrolu
-  - Acilista bekleyen eski Telegram komutlari yok sayilir
-  - Hata kontrolü geliştirildi
+  - cihaz artık bilgisayardaki sunucu ile konuşuyor (telegram direkt yok)
+  - ilk açılışta sunucuya kayıt oluyor, ekranda BAGLAN KODU çıkıyor, telegramdan /baglan KOD yazınca eşleşiyor
+  - komutlar sunucudan çekiliyor (/poll), cevaplar sunucuya gidiyor (/send)
+  - sunucu kapalıysa bile alarm çalar! gidemeyen mesajlar 8'lik bir kuyrukta bekler, sunucu gelince gider (30 dk geçerse atıyorum)
+  - sunucu yoksa sorma sıklığı yavaşlıyor (2 sn --> 15 sn) ki LED ve buzzer takılmasın
+  - /bugun artık yazıyla gösteriyor (emojileri kaldırınca boş kalıyordu, düzelttim)
+  - yeni komutlar (sunucu halleder): /baglan /ayril /davet /izle /yakinlar /rapor
+  - alınan ve kaçırılan dozlar sunucuya kaydediliyor, /rapor ile son 7 günün uyumunu görebiliyorsun
+  - cihaz kimliği mac adresinden çıkıyor (MB-XXXXXXXXXXXX), anahtar NVS'te saklı, elektrik gitse de kaybolmaz
 */
 
 #include <WiFi.h>
-#include <WiFiClientSecure.h>
-#include <UniversalTelegramBot.h>
+#include <HTTPClient.h>
 #include <ArduinoJson.h>
 #include <LiquidCrystal_I2C.h>
 #include <Preferences.h>
@@ -59,11 +73,11 @@
 #include "secrets.h"
 
 #define FW_NAME    "MediBot"
-#define FW_VERSION "1.5.38"
+#define FW_VERSION "2.1.17"
 
 // kartı burdan seçicen
-//#define BOARD_DENEYAP_1A_V2
-#define BOARD_ESP32_DEVKIT
+#define BOARD_DENEYAP_1A_V2
+//#define BOARD_ESP32_DEVKIT
 // BURDA! BURDA!
 
 #if defined(BOARD_DENEYAP_1A_V2) && defined(BOARD_ESP32_DEVKIT)
@@ -94,41 +108,33 @@
 const unsigned long ACIK_SURE_MS   = 1500;
 const unsigned long KACIRMA_MS     = 15UL * 60000;
 const unsigned long ERTELE_MS      = 10UL * 60000;
-const unsigned long BOT_ARALIK_MS  = 2000;
 const unsigned long ALARM_GRACE_S  = 120;
 const long  UTC_OFFSET_SN          = 3 * 3600;
 const int   MAX_AL                 = 8;
 
 // wi-fi düz şekilde
-const unsigned long WIFI_RETRY_MS   = 20000;                    // kopunca yeniden deneme süresi
-const unsigned long WC_WINDOW_MS[3] = {5000, 15000, 30000};     // yeni ag deneme pencereleri
-const unsigned long WC_REVERT_MS    = 20000;                    // eski aga donus suresi
+const unsigned long WIFI_RETRY_MS   = 20000;                    // wifi kopunca kaç ms sonra tekrar deneyeyim
+const unsigned long WC_WINDOW_MS[3] = {5000, 15000, 30000};     // yeni ağa bağlanırken sırayla 5, 15, 30 sn bekliyorum, olmazsa pes ediyorum
+const unsigned long WC_REVERT_MS    = 20000;                    // 3 deneme de patlarsa eski ağa dönmek için bekleme süresi
 
-// Esik kalibrasyonu: 2 durum x 15 sn x 3 tur = 90 sn
+// eşik ayarı (/esik): 2 durum x 15 sn x 3 tur = tam 90 sn, kahveni al gel
 const unsigned long CAL_PHASE_MS  = 15000;
-const unsigned long CAL_SETTLE_MS = 5000;   // her fazin ilk 5 sn'si hazirlik (olcum yok)
+const unsigned long CAL_SETTLE_MS = 5000;   // her fazın ilk 5 sn'si "hazırlan" süresi, o sırada ölçüm yapmıyorum
 const int           CAL_ROUNDS    = 3;
-const int           CAL_MIN_DIFF  = 200;    // acik/kapali farki bundan azsa kaydetme
+const int           CAL_MIN_DIFF  = 200;    // açık/kapalı farkı bundan azsa kaydetmem, kablo falan çıkmıştır
 
 const unsigned long DIALOG_TIMEOUT_MS = 120000;
 
-// Telegram için butonlar
-const char KB_ALARM[] =
-  "[[{\"text\":\"Aldım\",\"callback_data\":\"/aldim\"},"
-  "{\"text\":\"10 dk ertele\",\"callback_data\":\"/ertele\"}]]";
-
-const char KB_AYAR[] =
-  "[[{\"text\":\"WiFi ağı\",\"callback_data\":\"/wifi\"}],"
-  "[{\"text\":\"Eşik ayarı\",\"callback_data\":\"/esik\"}],"
-  "[{\"text\":\"Debug aç/kapat\",\"callback_data\":\"/debugtoggle\"}]]";
+// sunucu ile konuşma ayarları (bilgisayardaki server.py)
+const unsigned long POLL_MS       = 2000;                    // sunucuya "bana komut var mı?" diye sorma sıklığı
+const unsigned long POLL_MAX_MS   = 15000;                   // sunucu yoksa en fazla bu kadar yavaşlarım, cihaz takılmasın
+const int           OUTBOX_MAX    = 8;                       // gönderemediğim mesajlar için kuyruk boyu
+const unsigned long OUTBOX_TTL_MS = 30UL * 60000;            // 30 dk'dan eski mesajı yollamıyorum, bayat olur
+// butonlar (Aldım / 10 dk ertele / Ayarlar) artık sunucuda tanımlı, bizim işimiz yok :)
 
 // NESNELER
-WiFiClientSecure secured;
-UniversalTelegramBot bot(BOT_TOKEN, secured);
 LiquidCrystal_I2C lcd(LCD_ADDR, 16, 2);
 Preferences prefs;
-
-String OWNER = String(CHAT_ID);
 
 //alarm burdaaa
 struct Alarm {
@@ -140,7 +146,7 @@ struct Alarm {
 Alarm alarms[MAX_AL];
 int alN = 0;
 uint32_t lastFired[MAX_AL] = {0};
-uint8_t todayRes[MAX_AL] = {0};   // 0=yok, 1=alindi, 2=kacirildi
+uint8_t todayRes[MAX_AL] = {0};   // 0=henüz bir şey yok, 1=aldı, 2=kaçırdı
 int todayYday = -1;
 
 enum State { BEKLE, ALARM, ALINDI, KACIRILDI };
@@ -151,7 +157,7 @@ int ldrEsik = LDR_ESIK_VARSAYILAN;
 int lastLdrVal = 0;
 unsigned long openSince = 0;
 unsigned long stStart = 0;
-unsigned long lastBot = 0, lastLcd = 0, lastLdrRead = 0, lastAlarmCheck = 0, lastAdapt = 0;
+unsigned long lastLcd = 0, lastLdrRead = 0, lastAlarmCheck = 0, lastAdapt = 0;
 unsigned long beepUntil = 0;
 bool snoozed = false;
 unsigned long snoozeAt = 0;
@@ -160,8 +166,6 @@ int activeIdx = -1;
 String activeLabel = "Doz";
 
 bool ntpConfigured = false;
-bool readyAnnounced = false;
-bool cmdsSet = false;
 
 String lastTaken = "-";
 
@@ -201,7 +205,7 @@ unsigned long dialogLast = 0;
 // /esik için
 bool calActive = false;
 int calRound = 0;
-int calPhase = 0;                 // 0 = KAPALI, 1 = ACIK
+int calPhase = 0;                 // 0 = kutu KAPALI, 1 = kutu AÇIK
 unsigned long calPhaseStart = 0;
 unsigned long calLastEdit = 0;
 long calSum = 0;
@@ -213,10 +217,32 @@ long calMsgId = 0;
 // tabikide bu benim için hata ayıklama için
 bool debugMode = false;
 
-// bildirimler
+// sunucu tarafı (v2'nin yeni oyuncakları)
+String devId = "";                 // MB-XXXXXXXXXXXX, mac adresimden türetiyorum, her cihazda farklı
+String devKey = "";                // sunucunun kayıtta verdiği gizli anahtar, NVS'te saklı, kimseye gösterme
+String srvCode = "";               // ekranda çıkan BAGLAN KODU (eşleşince boşalıyor)
+bool srvPaired = false;            // telegramdan /baglan yapıldı mı
+bool srvConflict = false;          // sunucu "bu cihaz zaten birine bağlı" dediyse true (telegramdan /ayril lazım)
+bool srvOnline = false;            // sunucuya son konuşmam başarılı mıydı
+bool welcomePending = true;        // karşılama mesajı atılacak mı
+int srvFails = 0;                  // art arda kaç kere sunucuya ulaşamadım
+int srvLastCode = 0;               // son http cevabı (debug için, 401 = reg_key yanlış, -1 = sunucuya ulaşamadım)
+unsigned long srvNextAt = 0;       // sunucuya bir sonraki konuşma zamanı
+long ackId = 0;                    // işlediğim son komutun numarası
+
+struct OutMsg {                    // gönderilmeyi bekleyen mesaj
+  String body;
+  unsigned long at;
+};
+OutMsg outbox[OUTBOX_MAX];
+int outN = 0;
+
+// kullanmadan önce haber vermem lazım yoksa derleyici kızıyor
 void cancelCalibration(const String &why);
-void onFirstOnline();
 String listAlarms();
+String welcomeText();
+void handleText(String text);
+void say(const String &text);
 
 // yardımcı elemanlar
 
@@ -364,9 +390,12 @@ String nextAlarmText(const struct tm &t) {
   return "Siradaki " + hhmm(alarms[best].h, alarms[best].m);
 }
 
-// Butonlu mesaj, mesaj duzenleme ve komut menusu icin kutuphaneden bagimsiz
-// kucuk bir HTTPS yardimcisi. Normal mesajlar kutuphane ile gider.
+// ===================== sunucu ile konuşma (v2'nin kalbi burası) =====================
+// bak dostum, artık telegram ile işimiz yok. bilgisayardaki server.py ile düz http ile konuşuyoruz.
+// 3 tane uç var:  /register (ilk tanışma),  /poll (bana komut var mı?),  /send (mesaj yolla)
+// sunucu kapalıysa panik yok: alarm yine çalar, mesajlar kuyrukta bekler, sunucu gelince hepsi gider.
 
+// json içine yazı koyarken tırnak falan patlamasın diye kaçış karakterleri ekliyorum
 String jsonEscape(const String &s) {
   String o;
   o.reserve(s.length() + 8);
@@ -381,90 +410,175 @@ String jsonEscape(const String &s) {
   return o;
 }
 
-String tgCall(const String &method, const String &json) {
-  if (WiFi.status() != WL_CONNECTED) return "";
-  if (!secured.connect("api.telegram.org", 443)) return "";
-  String req = String("POST /bot") + BOT_TOKEN + "/" + method + " HTTP/1.1\r\n";
-  req += "Host: api.telegram.org\r\n";
-  req += "Content-Type: application/json\r\n";
-  req += "Connection: close\r\n";
-  req += "Content-Length: " + String(json.length()) + "\r\n\r\n";
-  req += json;
-  secured.print(req);
-  String resp;
-  unsigned long t0 = millis();
-  while ((secured.connected() || secured.available()) && millis() - t0 < 6000) {
-    while (secured.available()) resp += (char)secured.read();
-    delay(2);
+// arduinojson v6 mı v7 mi bilmiyorum, ikisinde de derlensin diye böyle yaptım
+#if ARDUINOJSON_VERSION_MAJOR >= 7
+  #define JDOC(name) JsonDocument name
+#else
+  #define JDOC(name) DynamicJsonDocument name(3072)
+#endif
+
+// sunucuya tek bir istek atan fonksiyon. döner: http kodu (ulaşamazsa -1)
+// kayit = true ise /register için gizli reg_key'i de ekliyorum
+int httpCall(const char *method, const String &path, const String &body, String &resp, bool kayit) {
+  if (WiFi.status() != WL_CONNECTED) { srvLastCode = -1; return -1; }
+  // DUZELTME: wc, http'den ONCE tanimlanmali. yoksa wc once yok olur, http sonra ona stop() cagirir (use-after-free -> pbuf_free assert / LoadProhibited)
+  WiFiClient wc;
+  HTTPClient http;
+  http.setReuse(false);           // baglantiyi acik birakma
+  if (!http.begin(wc, String(SERVER_URL) + path)) { srvLastCode = -1; return -1; }
+  http.setConnectTimeout(1500);   // sunucu kapalıysa en fazla 1.5 sn bekle, daha fazla bekletme beni
+  http.setTimeout(3000);
+  http.addHeader("Content-Type", "application/json");
+  http.addHeader("Connection", "close");
+  http.addHeader("X-Fw", FW_VERSION);
+  if (kayit) http.addHeader("X-Reg-Key", REG_KEY);
+  if (devKey.length() > 0) {
+    http.addHeader("X-Device-Id", devId);
+    http.addHeader("X-Device-Key", devKey);
   }
-  secured.stop();
-  return resp;
+  int code = (strcmp(method, "POST") == 0) ? http.POST(body) : http.GET();
+  if (code > 0) resp = http.getString();
+  http.end();
+  srvLastCode = code;
+  if (code == 401 && !kayit) {
+    // sunucu beni tanımıyor (veritabanı sıfırlanmış olabilir), anahtarı unutup yeniden kayıt olacağım
+    devKey = "";
+    prefs.remove("dkey");
+    srvPaired = false;
+  }
+  return code;
 }
 
-// Doner: 0 = basarisiz, -1 = gitti ama id okunamadi, >0 = message_id
-long tgSendKb(const String &chat, const String &text, const String &kb) {
-  String j = "{\"chat_id\":\"" + chat + "\",\"text\":\"" + jsonEscape(text) + "\"";
-  if (kb.length() > 0) j += ",\"reply_markup\":{\"inline_keyboard\":" + kb + "}";
+// ilk tanışma: sunucuya "ben MB-XXXX" diyorum, o da bana gizli anahtar ve bağlan kodu veriyor
+bool srvRegister() {
+  String resp;
+  int c = httpCall("POST", "/register", "{\"device_id\":\"" + devId + "\"}", resp, true);
+  if (c == 409) { srvConflict = true; return false; }   // bu cihaz zaten birine bağlı, telegramdan /ayril lazım
+  if (c != 200) return false;
+  JDOC(doc);
+  if (deserializeJson(doc, resp)) return false;
+  String key = doc["secret"] | "";
+  String code = doc["code"] | "";
+  if (key.length() == 0) return false;
+  devKey = key;
+  srvCode = code;
+  srvPaired = false;
+  srvConflict = false;
+  ackId = 0;
+  prefs.putString("dkey", devKey);
+  return true;
+}
+
+// "bana komut var mı?" diye soruyorum. varsa tek tek işliyorum
+bool srvPoll() {
+  String resp;
+  int c = httpCall("GET", "/poll?ack=" + String(ackId), "", resp, false);
+  if (c != 200) return false;
+  JDOC(doc);
+  if (deserializeJson(doc, resp)) return false;
+  bool paired = doc["paired"] | false;
+  String code = doc["code"] | "";
+  if (!paired && srvPaired) welcomePending = true;   // /ayril yapıldı, tekrar bağlanınca yine selam vereyim
+  srvPaired = paired;
+  srvCode = paired ? String("") : code;
+  srvConflict = false;
+  if (paired && welcomePending) {      // eşleştik (ya da cihaz yeni açıldı), selam verelim
+    welcomePending = false;
+    say(welcomeText());
+  }
+  JsonArray cmds = doc["commands"].as<JsonArray>();
+  for (JsonObject cmd : cmds) {
+    long id = cmd["id"] | 0L;
+    if (id <= ackId) continue;         // bunu zaten işlemiştim
+    String text = cmd["text"] | "";
+    ackId = id;
+    handleText(text);
+  }
+  return true;
+}
+
+// ---- giden mesaj kuyruğu: sunucuya ulaşamazsam mesajı kaybetmiyorum, bekletiyorum ----
+
+void outPop() {
+  for (int i = 1; i < outN; i++) outbox[i - 1] = outbox[i];
+  if (outN > 0) outN--;
+}
+
+void outPush(const String &body) {
+  if (outN >= OUTBOX_MAX) outPop();    // kuyruk doluysa en eskiyi atıyorum
+  outbox[outN].body = body;
+  outbox[outN].at = millis();
+  outN++;
+  if (srvFails == 0) srvNextAt = 0;    // sunucu sağlamsa hemen göndereyim, 2 sn beklemeyeyim
+}
+
+// kuyruktakileri sırayla yolluyorum. ağ ya da sunucu sorunu çıkarsa duruyorum, sonra tekrar denerim
+bool flushOutbox(unsigned long now) {
+  int tries = 0;
+  while (outN > 0 && tries < 3) {
+    if (now - outbox[0].at > OUTBOX_TTL_MS) { outPop(); continue; }   // bayatlamış, at gitsin
+    String resp;
+    int c = httpCall("POST", "/send", outbox[0].body, resp, false);
+    tries++;
+    if (c == 200) { outPop(); continue; }
+    if (c >= 400 && c < 500 && c != 401) { outPop(); continue; }       // 409 falan: kimse dinlemiyor, tekrar denemenin anlamı yok
+    return false;                                                      // 401, 5xx ya da ulaşamadım
+  }
+  return true;
+}
+
+// mesaj yollama: to = "owner" (sadece sahibi) ya da "all" (yakınlara da), kb = "alarm" / "ayar" / ""
+// evTur doluysa sunucu bunu olay olarak da kaydediyor (/rapor için)
+void queueSend(const String &text, const char *to, const char *kb, const String &viewerText, const char *evTur, const String &evEtiket) {
+  String j = "{\"text\":\"" + jsonEscape(text) + "\",\"to\":\"" + to + "\"";
+  if (kb[0]) j += String(",\"kb\":\"") + kb + "\"";
+  if (viewerText.length() > 0) j += ",\"viewer_text\":\"" + jsonEscape(viewerText) + "\"";
+  if (evTur[0]) j += String(",\"event\":{\"tur\":\"") + evTur + "\",\"etiket\":\"" + jsonEscape(evEtiket) + "\"}";
   j += "}";
-  String r = tgCall("sendMessage", j);
-  if (r.indexOf("\"ok\":true") < 0) return 0;
-  int p = r.indexOf("\"message_id\":");
-  if (p < 0) return -1;
-  long id = r.substring(p + 13).toInt();
-  return (id > 0) ? id : -1;
+  outPush(j);
 }
 
-bool tgEdit(const String &chat, long msgId, const String &text) {
-  String j = "{\"chat_id\":\"" + chat + "\",\"message_id\":" + String(msgId) +
-             ",\"text\":\"" + jsonEscape(text) + "\"}";
-  String r = tgCall("editMessageText", j);
-  return r.indexOf("\"ok\":true") >= 0;
+// en çok kullandığım: sahibine düz mesaj yolla
+void say(const String &text) {
+  queueSend(text, "owner", "", "", "", "");
 }
 
-void ackCallback(const String &queryId) {
-  if (queryId.length() == 0) return;
-  tgCall("answerCallbackQuery", "{\"callback_query_id\":\"" + queryId + "\"}");
+// bunlar kuyruğa girmiyor, hemen gidiyor (eşik ayarında mesajı düzenlemek için id lazım)
+long srvSendNow(const String &text) {
+  String resp;
+  int c = httpCall("POST", "/send", "{\"text\":\"" + jsonEscape(text) + "\"}", resp, false);
+  if (c != 200) return 0;
+  JDOC(doc);
+  if (deserializeJson(doc, resp)) return 0;
+  return doc["message_id"] | 0L;
 }
 
-void setBotCommands() {
-  if (cmdsSet) return;
-  String j =
-    "{\"commands\":["
-    "{\"command\":\"aldim\",\"description\":\"İlacı aldım olarak işaretle\"},"
-    "{\"command\":\"ertele\",\"description\":\"Alarmı 10 dk ertele\"},"
-    "{\"command\":\"durum\",\"description\":\"Durum özeti\"},"
-    "{\"command\":\"bugun\",\"description\":\"Bugünün alarmları\"},"
-    "{\"command\":\"liste\",\"description\":\"Alarm listesi\"},"
-    "{\"command\":\"ekle\",\"description\":\"Alarm ekle (adım adım)\"},"
-    "{\"command\":\"sil\",\"description\":\"Alarm sil, örn. /sil 2\"},"
-    "{\"command\":\"saat\",\"description\":\"Tüm alarmları ayarla\"},"
-    "{\"command\":\"ayarlar\",\"description\":\"WiFi, eşik, debug\"},"
-    "{\"command\":\"esik\",\"description\":\"LDR eşik ayarı (90 sn)\"},"
-    "{\"command\":\"iptal\",\"description\":\"Açık işlemi iptal et\"},"
-    "{\"command\":\"help\",\"description\":\"Yardım\"}"
-    "]}";
-  String r = tgCall("setMyCommands", j);
-  if (r.indexOf("\"ok\":true") >= 0) cmdsSet = true;
+bool srvEdit(long msgId, const String &text) {
+  String resp;
+  int c = httpCall("POST", "/send", "{\"text\":\"" + jsonEscape(text) + "\",\"edit_message_id\":" + String(msgId) + "}", resp, false);
+  return c == 200;
 }
 
-bool sendMsg(const String &chat, const String &text) {
-  if (WiFi.status() != WL_CONNECTED) return false;
-  return bot.sendMessage(chat, text, "");
+// asıl iş: loop içinde sürekli çağrılıyor. zamanı gelmediyse hiçbir şey yapmadan çıkıyor
+void serverTick(unsigned long now) {
+  if (WiFi.status() != WL_CONNECTED || wcActive) return;
+  if (now < srvNextAt) return;
+  bool ok;
+  if (devKey.length() == 0) ok = srvRegister();          // henüz tanışmadık
+  else ok = flushOutbox(now) && srvPoll();               // önce bekleyen mesajlar, sonra komutlar
+  if (ok) {
+    srvFails = 0;
+    srvOnline = true;
+    srvNextAt = now + POLL_MS;
+  } else {
+    srvFails++;
+    if (srvFails >= 2) srvOnline = false;
+    unsigned long wait = POLL_MS << (srvFails > 3 ? 3 : srvFails);   // 4 sn, 8 sn, 16 sn...
+    srvNextAt = now + (wait > POLL_MAX_MS ? POLL_MAX_MS : wait);
+  }
 }
 
-void notifyAll(const String &msg) {
-  sendMsg(OWNER, msg);
-  if (String(YAKIN_CHAT_ID).length() > 0) sendMsg(String(YAKIN_CHAT_ID), msg);
-}
-
-void notifyAlarm(const String &msgOwner, const String &msgYakin) {
-  if (WiFi.status() != WL_CONNECTED) return;
-  long id = tgSendKb(OWNER, msgOwner, String(KB_ALARM));
-  if (id == 0) sendMsg(OWNER, msgOwner);   // butonlu gitmezse duz mesaj
-  if (String(YAKIN_CHAT_ID).length() > 0) sendMsg(String(YAKIN_CHAT_ID), msgYakin);
-}
-
-// ===================== DURUM GECISLERI =====================
+// ===================== durum geçişleri (alarm çalıyor, alındı, kaçırıldı...) =====================
 
 void startAlarm(const String &label, int idx) {
   if (calActive) cancelCalibration("Alarm zamanı geldi.");
@@ -476,7 +590,7 @@ void startAlarm(const String &label, int idx) {
   activeLabel = (label.length() > 0) ? label : "Doz";
   String owner = "İlaç zamanı! (" + activeLabel + ")\nKutuyu aç ya da butona bas.";
   String yakin = "İlaç zamanı (" + activeLabel + ")";
-  notifyAlarm(owner, yakin);
+  queueSend(owner, "all", "alarm", yakin, "alarm", activeLabel);   // butonlu mesaj sahibine, düz mesaj yakınlara
 }
 
 void markTaken() {
@@ -486,7 +600,7 @@ void markTaken() {
   st = ALINDI;
   stStart = millis();
   snoozed = false;
-  notifyAll("İlaç alındı: " + lastTaken);
+  queueSend("İlaç alındı: " + lastTaken, "all", "", "", "alindi", activeLabel);   // /rapor için olay olarak da kaydoluyor
 }
 
 void snoozeAlarm() {
@@ -494,7 +608,7 @@ void snoozeAlarm() {
   snoozed = true;
   snoozeAt = millis() + ERTELE_MS;
   openSince = 0;
-  sendMsg(OWNER, "10 dk ertelendi. (" + activeLabel + ")");
+  say("10 dk ertelendi. (" + activeLabel + ")");
 }
 
 void markMissed(bool timeout) {
@@ -504,10 +618,10 @@ void markMissed(bool timeout) {
   if (activeIdx >= 0 && activeIdx < alN) todayRes[activeIdx] = 2;
   String m = "Doz KAÇIRILDI! (" + activeLabel + ")";
   if (timeout) m += "\n15 dk içinde ilaç alınmadı.";
-  notifyAll(m);
+  queueSend(m, "all", "", "", "kacirildi", activeLabel);
 }
 
-// Yeni alarm gelirken eskisi hala cevapsizsa kacirildi say
+// yeni alarm geldi ama eskisine hala cevap yok mu? o zaman eskisi kaçırıldı say gitsin
 void abandonCurrent() {
   if (st == ALARM || (st == BEKLE && snoozed)) markMissed(false);
 }
@@ -523,16 +637,16 @@ time_t alarmTargetEpoch(const Alarm &a, const struct tm &nowTm) {
 
 void checkAlarms(const struct tm &t) {
   time_t nowT = time(nullptr);
-  if (nowT < 1600000000) return;   // saat henuz senkron degil
+  if (nowT < 1600000000) return;   // saat daha internetten gelmedi, bekle dostum
   for (int i = 0; i < alN; i++) {
     time_t base = alarmTargetEpoch(alarms[i], t);
     if (base <= 0) continue;
-    for (int d = 0; d < 2; d++) {   // bugun ve dun (gece yarisi kenari)
+    for (int d = 0; d < 2; d++) {   // bugüne de bakıyorum düne de (gece yarısı sorun çıkarmasın diye)
       time_t tgt = base - (time_t)d * 86400;
       long diff = (long)(nowT - tgt);
       if (diff < 0 || diff > (long)ALARM_GRACE_S) continue;
       if (lastFired[i] == (uint32_t)tgt) continue;
-      // ayni saatteki tum alarmlari tek seferde isaretle (cift mesaj olmasin)
+      // aynı saatte iki alarm varsa ikisini birden işaretliyorum, yoksa mesaj ikiye katlanıyor
       for (int j = 0; j < alN; j++) {
         if (alarms[j].h == alarms[i].h && alarms[j].m == alarms[i].m) lastFired[j] = (uint32_t)tgt;
       }
@@ -543,9 +657,9 @@ void checkAlarms(const struct tm &t) {
   }
 }
 
-// ===================== WiFi (bloklamayan) =====================
+// ===================== wi-fi (bloklamıyor, merak etme) =====================
 
-// Sadece acilista: en fazla timeoutMs bekler, LCD'de sure gosterir
+// sadece açılışta kullanıyorum: en fazla timeoutMs kadar bekler, LCD'ye de kaç saniyedir beklediğini yazar
 bool bootWifi(unsigned long timeoutMs) {
   WiFi.mode(WIFI_STA);
   WiFi.begin(wifiSSID.c_str(), wifiPass.c_str());
@@ -560,9 +674,10 @@ bool bootWifi(unsigned long timeoutMs) {
 }
 
 void startWifiChange(const String &ssid, const String &pass) {
-  sendMsg(OWNER, "\"" + ssid + "\" ağına bağlanılıyor (3 deneme: 5, 15, 30 sn).\n"
+  say("\"" + ssid + "\" ağına bağlanılıyor (3 deneme: 5, 15, 30 sn).\n"
                  "Cihaz kısa süre çevrimdışı kalır, sonuç buraya gelecek.\n"
                  "Şifreni yazdığın mesajı sohbetten silmeyi unutma.");
+  flushOutbox(millis());   // yukarıdaki mesaj gitsin, ondan sonra wi-fi'yi kesiyorum
   wcActive = true;
   wcReverting = false;
   wcAttempt = 0;
@@ -585,7 +700,7 @@ void wifiChangeTick(unsigned long now) {
       wcActive = false;
       wifiWasUp = true;
       wifiDownSince = 0;
-      sendMsg(OWNER, "Yeni ağa bağlandı: " + wifiSSID);
+      say("Yeni ağa bağlandı: " + wifiSSID);
       return;
     }
     if (now - wcStart > WC_WINDOW_MS[wcAttempt]) {
@@ -604,7 +719,7 @@ void wifiChangeTick(unsigned long now) {
       wcActive = false;
       wifiWasUp = true;
       wifiDownSince = 0;
-      sendMsg(OWNER, "Yeni ağa bağlanılamadı (3 deneme). Eski ağa dönüldü: " + wifiSSID);
+      say("Yeni ağa bağlanılamadı (3 deneme). Eski ağa dönüldü: " + wifiSSID);
     } else if (now - wcStart > WC_REVERT_MS) {
       wcActive = false;
       wifiWasUp = false;
@@ -614,7 +729,7 @@ void wifiChangeTick(unsigned long now) {
   }
 }
 
-// ===================== ESIK KALIBRASYONU =====================
+// ===================== eşik ayarı (/esik) =====================
 
 String calText(unsigned long el) {
   long left = (long)CAL_PHASE_MS - (long)el;
@@ -629,7 +744,7 @@ String calText(unsigned long el) {
 }
 
 void calUpdateMsg(unsigned long el) {
-  if (calMsgId > 0) tgEdit(OWNER, calMsgId, calText(el));
+  if (calMsgId > 0) srvEdit(calMsgId, calText(el));
 }
 
 void startCalibration() {
@@ -641,14 +756,14 @@ void startCalibration() {
   calPhaseStart = millis();
   calLastEdit = calPhaseStart;
   beepUntil = millis() + 120;
-  calMsgId = tgSendKb(OWNER, calText(0), "");
-  if (calMsgId == 0) sendMsg(OWNER, calText(0));
+  calMsgId = srvSendNow(calText(0));   // id lazım ki sonra aynı mesajı güncelleyebileyim
+  if (calMsgId <= 0) say(calText(0));
 }
 
 void cancelCalibration(const String &why) {
   calActive = false;
   calMsgId = 0;
-  sendMsg(OWNER, "Eşik ayarı iptal edildi. " + why + " Eski değerler korundu.");
+  say("Eşik ayarı iptal edildi. " + why + " Eski değerler korundu.");
 }
 
 int avg3(const int *a) { return (a[0] + a[1] + a[2]) / 3; }
@@ -680,8 +795,7 @@ void calFinish() {
     m += "Yeni eşik: " + String(es);
   }
   beepUntil = millis() + 250;
-  if (calMsgId > 0) tgEdit(OWNER, calMsgId, m);
-  else sendMsg(OWNER, m);
+  if (!(calMsgId > 0 && srvEdit(calMsgId, m))) say(m);   // mesajı güncelleyemezsem yenisini atarım
   calMsgId = 0;
 }
 
@@ -720,7 +834,7 @@ void calTick(unsigned long now) {
   }
 }
 
-// ===================== TELEGRAM KOMUTLARI =====================
+// ===================== telegram komutları (sunucu iletiyor, ben işliyorum) =====================
 
 String helpText() {
   return String(
@@ -736,6 +850,11 @@ String helpText() {
     "/ayarlar - WiFi, eşik, debug\n"
     "/esik - LDR eşik ayarı (90 sn)\n"
     "/iptal - Açık işlemi iptal et\n"
+    "/rapor - Son 7 gün uyum raporu\n"
+    "/davet - Yakının için davet kodu\n"
+    "/yakinlar - Yakınları listele\n"
+    "/baglan XXX-XXX - Cihazı bağla\n"
+    "/ayril - Cihaz bağlantısını kaldır\n"
     "/help - Bu mesaj");
 }
 
@@ -745,6 +864,7 @@ String debugInfo() {
   m += "Uptime: " + String(millis() / 1000) + " sn\n";
   m += "Boş heap: " + String(ESP.getFreeHeap()) + " byte\n";
   m += "WiFi: " + WiFi.SSID() + " (" + String(WiFi.RSSI()) + " dBm)\n";
+  m += "Sunucu: " + String(srvOnline ? "bağlı" : "yok") + " (son http " + String(srvLastCode) + "), eşleşme: " + String(srvPaired ? "var" : "yok") + ", kuyruk: " + String(outN) + "\n";
   m += "LDR: " + String(lastLdrVal) + " / taban " + String(ldrBase) + " / eşik " + String(ldrEsik) + "\n";
   m += "Durum: ";
   switch (st) {
@@ -771,7 +891,7 @@ void cmdDurum() {
   m += (WiFi.status() == WL_CONNECTED) ? ("bağlı (" + String(WiFi.RSSI()) + " dBm)") : String("yok");
   m += "\nEşik: " + String(ldrEsik) + " (taban " + String(ldrBase) + ")";
   if (debugMode) m += "\nDebug açık";
-  sendMsg(OWNER, m);
+  say(m);
 }
 
 String todayText() {
@@ -782,12 +902,13 @@ String todayText() {
   String s = "Bugün:\n";
   for (int i = 0; i < alN; i++) {
     int am = alarms[i].h * 60 + alarms[i].m;
+    // emojileri sen kaldırmıştın, boş kalıyordu. yazıyla yazdım dostum
     String icon;
-    if (st == ALARM && activeIdx == i) icon = "";
-    else if (todayRes[i] == 1) icon = "";
-    else if (todayRes[i] == 2) icon = "";
-    else if (am > nowM) icon = "";
-    else icon = "";
+    if (st == ALARM && activeIdx == i) icon = "çalıyor";
+    else if (todayRes[i] == 1) icon = "alındı";
+    else if (todayRes[i] == 2) icon = "kaçırıldı";
+    else if (am > nowM) icon = "bekliyor";
+    else icon = "çalmadı";
     s += hhmm(alarms[i].h, alarms[i].m) + " [" + alarms[i].label + "] " + icon;
     if (i < alN - 1) s += "\n";
   }
@@ -799,7 +920,7 @@ void handleDialogMessage(String text) {
   dialogLast = millis();
   if (text == "/iptal") {
     dialogState = DIALOG_NONE;
-    sendMsg(OWNER, "İşlem iptal edildi.");
+    say("İşlem iptal edildi.");
     return;
   }
 
@@ -811,37 +932,37 @@ void handleDialogMessage(String text) {
       if (dialogName.length() == 0) dialogName = "Doz";
       if (dialogName.length() > 15) dialogName = dialogName.substring(0, 15);
       dialogState = DIALOG_WAIT_COUNT;
-      sendMsg(OWNER, "Kaç doz? (1-" + String(MAX_AL - alN) + ")");
+      say("Kaç doz? (1-" + String(MAX_AL - alN) + ")");
       break;
     }
     case DIALOG_WAIT_COUNT: {
       int freeSlots = MAX_AL - alN;
       if (!allDigits(text)) {
-        sendMsg(OWNER, "Sayı gir. Örnek: 2 (1-" + String(freeSlots) + ")");
+        say("Sayı gir. Örnek: 2 (1-" + String(freeSlots) + ")");
         return;
       }
       int c = text.toInt();
       if (c < 1 || c > freeSlots) {
-        sendMsg(OWNER, "1-" + String(freeSlots) + " arası bir sayı gir. Boş yer: " + String(freeSlots));
+        say("1-" + String(freeSlots) + " arası bir sayı gir. Boş yer: " + String(freeSlots));
         return;
       }
       dialogCount = (uint8_t)c;
       dialogCurrent = 0;
       dialogState = DIALOG_WAIT_TIME;
-      sendMsg(OWNER, "1. doz saati? (örn. 09:30 veya 9.30)");
+      say("1. doz saati? (örn. 09:30 veya 9.30)");
       break;
     }
     case DIALOG_WAIT_TIME: {
       uint8_t h = 0, m = 0;
       if (!parseTimeFlexible(text, h, m)) {
-        sendMsg(OWNER, "Geçersiz saat. Örnek: 09:30");
+        say("Geçersiz saat. Örnek: 09:30");
         return;
       }
       dialogHours[dialogCurrent] = h;
       dialogMinutes[dialogCurrent] = m;
       dialogCurrent++;
       if (dialogCurrent < dialogCount) {
-        sendMsg(OWNER, String(dialogCurrent + 1) + ". doz saati? (örn. 09:30)");
+        say(String(dialogCurrent + 1) + ". doz saati? (örn. 09:30)");
       } else {
         for (int i = 0; i < dialogCount; i++) {
           String lbl = dialogName;
@@ -854,18 +975,18 @@ void handleDialogMessage(String text) {
         }
         saveAlarms();
         dialogState = DIALOG_NONE;
-        sendMsg(OWNER, "Kaydedildi.\n" + listAlarms());
+        say("Kaydedildi.\n" + listAlarms());
       }
       break;
     }
     case DIALOG_WAIT_WIFI_SSID: {
       if (text.length() == 0 || text.length() > 32) {
-        sendMsg(OWNER, "Ağ adı 1-32 karakter olmalı.");
+        say("Ağ adı 1-32 karakter olmalı.");
         return;
       }
       dialogWifiSSID = text;
       dialogState = DIALOG_WAIT_WIFI_PASS;
-      sendMsg(OWNER, "Ağ şifresi? (şifresiz ağ için - yaz)");
+      say("Ağ şifresi? (şifresiz ağ için - yaz)");
       break;
     }
     case DIALOG_WAIT_WIFI_PASS: {
@@ -884,7 +1005,7 @@ void handleText(String text) {
   if (text.length() == 0) return;
   unsigned long now = millis();
 
-  // /komut@BotAdi -> /komut
+  // bazen telegram /komut@BotAdi diye yolluyor, @ kısmını atıyorum
   if (text.startsWith("/")) {
     int sp = text.indexOf(' ');
     String cmd = (sp < 0) ? text : text.substring(0, sp);
@@ -893,7 +1014,7 @@ void handleText(String text) {
     if (at > 0) text = cmd.substring(0, at) + rest;
   }
 
-  // Diyalog acikken: normal metin diyaloga gider, komut gelirse diyalog kapanir ve komut calisir
+  // adım adım (diyalog) açıkken yazı diyaloğa gider. ama araya bir komut girerse diyalog kapanır, komut çalışır
   if (dialogState != DIALOG_NONE) {
     if (text.startsWith("/") && text != "/iptal") {
       dialogState = DIALOG_NONE;
@@ -904,36 +1025,36 @@ void handleText(String text) {
   }
 
   if (text == "/start" || text == "/help") {
-    sendMsg(OWNER, helpText());
+    say(helpText());
   } else if (text == "/aldim") {
     if (st == ALARM || st == KACIRILDI || (st == BEKLE && snoozed)) markTaken();
-    else sendMsg(OWNER, "Şu an aktif alarm yok.");
+    else say("Şu an aktif alarm yok.");
   } else if (text == "/ertele") {
     if (st == ALARM) snoozeAlarm();
-    else sendMsg(OWNER, "Şu an çalan alarm yok.");
+    else say("Şu an çalan alarm yok.");
   } else if (text == "/durum") {
     cmdDurum();
   } else if (text == "/liste") {
-    sendMsg(OWNER, listAlarms());
+    say(listAlarms());
   } else if (text == "/bugun") {
-    sendMsg(OWNER, todayText());
+    say(todayText());
   } else if (text == "/iptal") {
     if (calActive) cancelCalibration("");
-    else sendMsg(OWNER, "İptal edilecek işlem yok.");
+    else say("İptal edilecek işlem yok.");
   } else if (text == "/ekle") {
     if (alN >= MAX_AL) {
-      sendMsg(OWNER, "Alarm listesi dolu (" + String(MAX_AL) + "). Önce /sil ile birini sil.");
+      say("Alarm listesi dolu (" + String(MAX_AL) + "). Önce /sil ile birini sil.");
     } else {
       dialogState = DIALOG_WAIT_NAME;
       dialogLast = now;
-      sendMsg(OWNER, "Alarm ismi? (örn. Sabah)\nVazgeçmek için /iptal");
+      say("Alarm ismi? (örn. Sabah)\nVazgeçmek için /iptal");
     }
   } else if (text == "/sil" || text.startsWith("/sil ")) {
     String arg = text.substring(4);
     arg.trim();
     int idx = allDigits(arg) ? arg.toInt() : 0;
     if (idx < 1 || idx > alN) {
-      sendMsg(OWNER, "Geçersiz numara. Örnek: /sil 2 (liste için /liste)");
+      say("Geçersiz numara. Örnek: /sil 2 (liste için /liste)");
     } else {
       int k = idx - 1;
       String removed = hhmm(alarms[k].h, alarms[k].m) + " [" + alarms[k].label + "]";
@@ -946,7 +1067,7 @@ void handleText(String text) {
       if (activeIdx == k) activeIdx = -1;
       else if (activeIdx > k) activeIdx--;
       saveAlarms();
-      sendMsg(OWNER, "Silindi: " + removed + "\n" + listAlarms());
+      say("Silindi: " + removed + "\n" + listAlarms());
     }
   } else if (text == "/saat" || text.startsWith("/saat ")) {
     String arg = text.substring(5);
@@ -973,35 +1094,34 @@ void handleText(String text) {
     }
     if (bad.length() > 0 || cnt == 0) {
       String why = (cnt == 0 && bad.length() == 0) ? String("saat girilmedi") : ("hatalı: " + bad);
-      sendMsg(OWNER, "Alarmlar değişmedi (" + why + "). Örnek: /saat 09:00 21:00");
+      say("Alarmlar değişmedi (" + why + "). Örnek: /saat 09:00 21:00");
     } else {
       alN = 0;
       activeIdx = -1;
       for (int i = 0; i < cnt; i++) addAlarmRaw(th[i], tmn[i], "Doz" + String(i + 1));
       saveAlarms();
-      sendMsg(OWNER, "Kaydedildi.\n" + listAlarms());
+      say("Kaydedildi.\n" + listAlarms());
     }
   } else if (text == "/ayarlar") {
-    long id = tgSendKb(OWNER, "Ayarlar", String(KB_AYAR));
-    if (id == 0) sendMsg(OWNER, "Ayarlar: /wifi (WiFi ağı), /esik (eşik ayarı), /debug on|off");
+    queueSend("Ayarlar", "owner", "ayar", "", "", "");   // butonları sunucu çiziyor
   } else if (text == "/wifi") {
     if (wcActive) {
-      sendMsg(OWNER, "WiFi değişimi zaten sürüyor.");
+      say("WiFi değişimi zaten sürüyor.");
     } else {
       dialogState = DIALOG_WAIT_WIFI_SSID;
       dialogLast = now;
-      sendMsg(OWNER, "Yeni WiFi ağ adı (SSID)?\nVazgeçmek için /iptal");
+      say("Yeni WiFi ağ adı (SSID)?\nVazgeçmek için /iptal");
     }
   } else if (text == "/esik" || text.startsWith("/esik ")) {
     String arg = text.substring(5);
     arg.trim();
     arg.toLowerCase();
     if (arg == "durum") {
-      sendMsg(OWNER, "Eşik: " + String(ldrEsik) + "\nTaban: " + String(ldrBase) + "\nŞu an LDR: " + String(lastLdrVal));
+      say("Eşik: " + String(ldrEsik) + "\nTaban: " + String(ldrBase) + "\nŞu an LDR: " + String(lastLdrVal));
     } else if (calActive) {
-      sendMsg(OWNER, "Eşik ayarı zaten sürüyor. İptal için /iptal");
+      say("Eşik ayarı zaten sürüyor. İptal için /iptal");
     } else if (st != BEKLE || snoozed || wcActive) {
-      sendMsg(OWNER, "Alarm veya WiFi işlemi sırasında eşik ayarı yapılamaz.");
+      say("Alarm veya WiFi işlemi sırasında eşik ayarı yapılamaz.");
     } else {
       startCalibration();
     }
@@ -1011,44 +1131,24 @@ void handleText(String text) {
     arg.toLowerCase();
     if (text == "/debugtoggle") {
       debugMode = !debugMode;
-      sendMsg(OWNER, debugMode ? "Debug AÇILDI. Reboot'ta kapanır." : "Debug KAPATILDI.");
-      if (debugMode) sendMsg(OWNER, debugInfo());
+      say(debugMode ? "Debug AÇILDI. Reboot'ta kapanır." : "Debug KAPATILDI.");
+      if (debugMode) say(debugInfo());
     } else if (arg == "on") {
       debugMode = true;
-      sendMsg(OWNER, "Debug AÇILDI. Reboot'ta kapanır.");
-      sendMsg(OWNER, debugInfo());
+      say("Debug AÇILDI. Reboot'ta kapanır.");
+      say(debugInfo());
     } else if (arg == "off") {
       debugMode = false;
-      sendMsg(OWNER, "Debug KAPATILDI.");
+      say("Debug KAPATILDI.");
     } else {
-      sendMsg(OWNER, "Kullanım: /debug on veya /debug off");
+      say("Kullanım: /debug on veya /debug off");
     }
   } else {
-    sendMsg(OWNER, "Bilinmeyen komut. /help yaz.");
+    say("Bilinmeyen komut. /help yaz.");
   }
 }
 
-void handleMessages() {
-  int n = bot.getUpdates(bot.last_message_received + 1);
-  while (n) {
-    for (int i = 0; i < n; i++) {
-      if (bot.messages[i].chat_id != OWNER) continue;
-      if (bot.messages[i].type == "callback_query") ackCallback(bot.messages[i].query_id);
-      handleText(bot.messages[i].text);
-    }
-    n = bot.getUpdates(bot.last_message_received + 1);
-  }
-}
-
-// Acilista, cihaz kapaliyken birikmis eski komutlari calistirmadan atla
-void flushPending() {
-  for (int k = 0; k < 20; k++) {
-    int n = bot.getUpdates(bot.last_message_received + 1);
-    if (n == 0) break;
-  }
-}
-
-// ===================== ACILIS / BANNER =====================
+// ===================== açılış / banner =====================
 
 void printBanner() {
   Serial.println();
@@ -1059,6 +1159,7 @@ void printBanner() {
 |_|  |_|\___|\__,_|_|____/ \___/ \__|)BANNER");
   Serial.println("  Akilli Ilac Alarmi  v" FW_VERSION);
   Serial.println("  Kart   : " BOARD_NAME);
+  Serial.println("  Sunucu : " SERVER_URL);
   Serial.println("  Derleme: " __DATE__ " " __TIME__);
   Serial.println("----------------------------------------");
 }
@@ -1070,21 +1171,46 @@ String welcomeText() {
   m += "Komutlar için /help";
   return m;
 }
+void printBootStats() {
+  uint32_t sketch   = ESP.getSketchSize();
+  uint32_t appTotal = sketch + ESP.getFreeSketchSpace();
+  uint32_t chip     = ESP.getFlashChipSize();
+  uint32_t heapTot  = ESP.getHeapSize();
+  uint32_t heapFree = ESP.getFreeHeap();
+  uint32_t heapUsed = heapTot - heapFree;
 
-// Ilk kez cevrimici olunca: NTP, eski komutlari at, komut menusu, karsilama
-void onFirstOnline() {
-  if (!ntpConfigured) {
-    configTime(UTC_OFFSET_SN, 0, "pool.ntp.org", "time.google.com");
-    ntpConfigured = true;
-  }
-  if (readyAnnounced) return;
-  readyAnnounced = true;
-  flushPending();
-  setBotCommands();
-  sendMsg(OWNER, welcomeText());
+  Serial.println("---------- Bellek (acilis) ----------");
+  Serial.printf("Flash program : %u / %u KB (%%%.1f)\n", sketch / 1024, appTotal / 1024, appTotal ? sketch * 100.0 / appTotal : 0.0);
+  Serial.printf("Flash cip     : %u KB toplam\n", chip / 1024);
+  Serial.printf("RAM (heap)    : %u / %u KB kullaniliyor (%%%.1f)\n", heapUsed / 1024, heapTot / 1024, heapTot ? heapUsed * 100.0 / heapTot : 0.0);
+  Serial.printf("RAM bos       : %u KB (en dusuk: %u KB)\n", heapFree / 1024, ESP.getMinFreeHeap() / 1024);
+  Serial.println("-------------------------------------");
 }
 
-// ===================== SETUP =====================
+void serialCodeTick() {
+  static String lastShown = "";
+  static bool shownPaired = false;
+  if (srvConflict && lastShown != "#conflict") {
+    lastShown = "#conflict";
+    Serial.println("BAGLAN: bu cihaz sunucuda zaten kayitli, Telegram'dan /ayril yazin.");
+    return;
+  }
+  if (!srvPaired && srvCode.length() > 0) {
+    if (srvCode != lastShown) {
+      lastShown = srvCode;
+      shownPaired = false;
+      Serial.println("=====================================");
+      Serial.println("BAGLAN KODU: " + srvCode);
+      Serial.println("Telegram'dan yazin: /baglan " + srvCode);
+      Serial.println("=====================================");
+    }
+  } else if (srvPaired && !shownPaired) {
+    shownPaired = true;
+    lastShown = "";
+    Serial.println("Cihaz Telegram hesabina baglandi.");
+  }
+}
+// ===================== SETUP (cihaz ilk açılırken bir kere çalışır) =====================
 
 void setup() {
   Serial.begin(115200);
@@ -1100,7 +1226,7 @@ void setup() {
 
   analogReadResolution(12);
 
-  // Karsilama ekrani
+  // karşılama ekranı, hoş geldin dostum
   lcd.init();
   lcd.backlight();
   lcdLine(0, String(FW_NAME) + " v" FW_VERSION);
@@ -1108,6 +1234,14 @@ void setup() {
   delay(1800);
 
   prefs.begin("ilac", false);
+
+  // cihaz kimliğim: mac adresinden çıkıyor, her kartta farklı olur (MB-XXXXXXXXXXXX)
+  uint64_t mac = ESP.getEfuseMac();
+  char idbuf[24];
+  snprintf(idbuf, sizeof(idbuf), "MB-%04X%08X", (unsigned)((mac >> 32) & 0xFFFF), (unsigned)(mac & 0xFFFFFFFF));
+  devId = String(idbuf);
+  devKey = prefs.getString("dkey", "");   // daha önce sunucuya kayıt olduysam anahtarım burada
+
   loadAlarms();
   lastTaken = prefs.getString("son", "-");
   ldrEsik = constrain(prefs.getInt("esik", LDR_ESIK_VARSAYILAN), 50, 3000);
@@ -1117,20 +1251,14 @@ void setup() {
   wifiSSID = (savedSSID.length() > 0) ? savedSSID : String(WIFI_SSID);
   wifiPass = (savedPass.length() > 0) ? savedPass : String(WIFI_PASS);
 
-  // Adim 1: WiFi
+  // adım 1: wi-fi
   lcdLine(0, "1/4 WiFi");
   bool online = bootWifi(15000);
   lcdLine(1, online ? "WiFi: OK" : "WiFi: YOK");
   Serial.println(online ? "WiFi: OK" : "WiFi: YOK");
   delay(500);
 
-#if USE_TELEGRAM_CERT
-  secured.setCACert(TELEGRAM_CERTIFICATE_ROOT);
-#else
-  secured.setInsecure();
-#endif
-
-  // Adim 2: Saat
+  // adım 2: saat (internetten alıyorum)
   lcdLine(0, "2/4 Saat");
   bool timeSet = false;
   if (online) {
@@ -1146,7 +1274,7 @@ void setup() {
   lcdLine(1, timeSet ? "Saat: OK" : "Saat: YOK");
   delay(500);
 
-  // Adim 3: LDR
+  // adım 3: ışık sensörü
   lcdLine(0, "3/4 LDR");
   lcdLine(1, "Olculuyor...");
   delay(500);
@@ -1155,33 +1283,46 @@ void setup() {
   lcdLine(1, "T" + String(ldrBase) + " E" + String(ldrEsik));
   delay(700);
 
-  // Adim 4: Telegram
-  lcdLine(0, "4/4 Telegram");
-  if (online) onFirstOnline();
-  lcdLine(1, online ? "Hazir" : "Cevrimdisi");
+  // adım 4: bilgisayardaki sunucuya selam veriyorum
+  lcdLine(0, "4/4 Sunucu");
+  bool srvOk = false;
+  if (online) {
+    lcdLine(1, "Baglaniyor...");
+    srvOk = (devKey.length() > 0) ? srvPoll() : srvRegister();   // tanışıksak komut sor, değilsek kayıt ol
+  }
+  lcdLine(1, srvOk ? "Sunucu: OK" : (online ? "Sunucu: YOK" : "Cevrimdisi"));
   delay(700);
+  if (srvOk && !srvPaired && srvCode.length() > 0) {
+    // cihaz henüz kimseye bağlı değil. kodu ekranda göster ki telegramdan /baglan yazsın
+    lcdLine(0, "BAGLAN KODU");
+    lcdLine(1, srvCode);
+    delay(2500);
+  }
+  srvOnline = srvOk;
+  srvNextAt = millis() + POLL_MS;
 
   wifiWasUp = online;
   wifiDownSince = online ? 0 : millis();
   wifiLastTry = millis();
 
   Serial.println("Hazir. Alarmlar: " + alarmsToString());
+  printBootStats();
 }
 
-// ===================== LOOP =====================
+// ===================== LOOP (sonsuza kadar dönen kısım) =====================
 
 void loop() {
   unsigned long now = millis();
   struct tm t;
   bool timeOk = (time(nullptr) > 1600000000) && getLocalTime(&t, 0);
 
-  // Gun degisince "bugun" sonuclarini sifirla
+  // gün değişince /bugun listesini sıfırlıyorum
   if (timeOk && t.tm_yday != todayYday) {
     todayYday = t.tm_yday;
     for (int i = 0; i < MAX_AL; i++) todayRes[i] = 0;
   }
 
-  // WiFi bakimi (bloklamaz)
+  // wi-fi koptuysa tekrar bağlanmaya çalışıyorum (bloklamadan)
   if (!wcActive) {
     if (WiFi.status() != WL_CONNECTED) {
       if (wifiWasUp) { wifiWasUp = false; wifiDownSince = now; }
@@ -1195,8 +1336,7 @@ void loop() {
         wifiWasUp = true;
         unsigned long downFor = (wifiDownSince > 0) ? (now - wifiDownSince) : 0;
         wifiDownSince = 0;
-        if (!readyAnnounced) onFirstOnline();
-        else if (downFor > 30000) sendMsg(OWNER, "WiFi geri bağlandı (" + String(downFor / 60000) + " dk kesinti).");
+        if (downFor > 30000) say("WiFi geri bağlandı (" + String(downFor / 60000) + " dk kesinti).");
       }
       if (!ntpConfigured) {
         configTime(UTC_OFFSET_SN, 0, "pool.ntp.org", "time.google.com");
@@ -1206,18 +1346,18 @@ void loop() {
   }
   wifiChangeTick(now);
 
-  // Alarm zamani (1 sn'de bir)
+  // alarm saati geldi mi diye saniyede bir bakıyorum
   if (timeOk && now - lastAlarmCheck >= 1000) {
     lastAlarmCheck = now;
     checkAlarms(t);
   }
 
-  // Erteleme bitti
+  // erteleme süresi bitti, tekrar çal
   if (snoozed && st == BEKLE && now > snoozeAt) {
     startAlarm(activeLabel, activeIdx);
   }
 
-  // LDR (100 ms'de bir)
+  // ışık sensörünü 100 ms'de bir okuyorum
   if (now - lastLdrRead > 100) {
     lastLdrRead = now;
     lastLdrVal = ldrOku();
@@ -1228,7 +1368,7 @@ void loop() {
   }
   bool acik = abs(lastLdrVal - ldrBase) > ldrEsik;
 
-  // Taban yavasca ortam isigina uyar (sadece kutu kapaliyken, alarm disinda)
+  // taban değer ortam ışığına yavaş yavaş alışıyor (sadece kutu kapalıyken ve alarm çalmıyorken)
   if (!calActive && st != ALARM && now - lastAdapt >= 1000) {
     lastAdapt = now;
     int dv = lastLdrVal - ldrBase;
@@ -1245,7 +1385,7 @@ void loop() {
 
   bool acikYeterli = openSince != 0 && (now - openSince >= ACIK_SURE_MS);
 
-  // Durum makinesi + LED/buzzer
+  // asıl iş burada: durum makinesi + LED + buzzer
   switch (st) {
     case BEKLE:
       if (calActive) digitalWrite(PIN_BLUE, (now / 150) % 2);
@@ -1280,20 +1420,21 @@ void loop() {
       break;
   }
 
-  // Kalibrasyon ve diyalog zaman asimi
+  // eşik ayarı işleyişi + diyalog unutulursa zaman aşımı
   calTick(now);
   if (dialogState != DIALOG_NONE && now - dialogLast > DIALOG_TIMEOUT_MS) {
     dialogState = DIALOG_NONE;
-    sendMsg(OWNER, "İşlem zaman aşımına uğradı, iptal edildi.");
+    say("İşlem zaman aşımına uğradı, iptal edildi.");
   }
 
-  // LCD
+  // ekran (500 ms'de bir yeniliyorum)
   if (now - lastLcd > 500) {
     lastLcd = now;
     char b[17];
     if (timeOk) sprintf(b, "%02d:%02d:%02d", t.tm_hour, t.tm_min, t.tm_sec);
     else sprintf(b, "--:--:--");
-    String l0 = String(b) + (WiFi.status() == WL_CONNECTED ? "  WiFi" : " NoNet");
+    // NoNet = wi-fi yok, NoSv = wi-fi var ama sunucuya ulaşamıyorum
+    String l0 = String(b) + (WiFi.status() != WL_CONNECTED ? " NoNet" : (srvOnline ? "  WiFi" : "  NoSv"));
     String l1 = "";
 
     if (calActive) {
@@ -1313,6 +1454,14 @@ void loop() {
     } else if (wcActive) {
       if (wcReverting) l1 = "Eski aga donuluy";
       else l1 = "Yeni ag " + String(wcAttempt + 1) + "/3";
+    } else if (st == BEKLE && srvConflict) {
+      l0 = "SUNUCUDA KAYITLI";
+      l1 = "Telegram: /ayril";
+    } else if (st == BEKLE && !srvPaired && srvCode.length() > 0) {
+      // henüz kimseye bağlı değilim, kodu gösteriyorum (3 sn'de bir iki şekil değişiyor)
+      l0 = "BAGLAN KODU";
+      if ((now / 3000) % 2 == 1) l1 = "/baglan " + srvCode;
+      else l1 = srvCode;
     } else if (debugMode) {
       static int debugPage = 0;
       static unsigned long debugPageAt = 0;
@@ -1341,9 +1490,7 @@ void loop() {
     lcdLine(1, l1);
   }
 
-  // Telegram
-  if (WiFi.status() == WL_CONNECTED && !wcActive && now - lastBot > BOT_ARALIK_MS) {
-    lastBot = now;
-    handleMessages();
-  }
+  // sunucu ile konuşma zamanı geldiyse konuş (komut çek, bekleyen mesajları yolla)
+  serverTick(now);
+  serialCodeTick();
 }

@@ -1,113 +1,31 @@
-# Akilli Ilac Alarmi
+# MediBot sunucusu
 
-Deneyap Kart 1A v2 ve ESP32 DevKit ile calisan, Telegram'dan yonetilebilen ilac
-hatirlatma cihazi. Kutu kapagi LDR ile izlenir; alarm kacirilirsa Telegram'dan
-uyari gonderilir.
-
-## Ozellikler
-
-- NTP ile saat senkronu, `Preferences` (NVS) ile kalici alarm listesi
-- Maksimum 8 alarm; her alarmin etiketi ve gun secimi var
-- Kirmizi LED + aktif buzzer + I2C LCD 16x2 + Telegram bildirimi
-- LDR ile kapak acilinca otomatik "alindi" tespiti
-- Telegram inline butonlari: **Aldim** / **10 dk ertele**
-- Kacirilan doz bildirimi (15 dk)
-- WiFi kopunca otomatik yeniden baglanma, periyodik NTP resync
-- Son alim, gecmis ve durum bilgisi reboot sonrasi korunur
-- Sadece `CHAT_ID` sahibinden komut kabul eder
-- Ayni kod iki kart icin de derlenir (pin secimi tek satir)
-
-## Kart secimi
-
-`ilac_alarm.ino` basindaki iki satirdan **sadece birini** acik birakin:
-
-```cpp
-#define BOARD_DENEYAP_1A_V2
-// #define BOARD_ESP32_DEVKIT
-```
-
-## Baglantilar
-
-### Deneyap Kart 1A v2
-
-| Parca | Pin |
-|---|---|
-| LDR | 3.3V - A0 - 10k - GND |
-| Mavi LED | D0 (330 ohm) |
-| Kirmizi LED | D1 (330 ohm) |
-| Buzzer (+) | D4 |
-| LCD I2C | SDA / SCL (kartin I2C pinleri), 3.3V veya 5V, GND |
-
-### ESP32 DevKit
-
-| Parca | Pin |
-|---|---|
-| LDR | 3.3V - GPIO34 - 10k - GND |
-| Mavi LED | GPIO25 (330 ohm) |
-| Kirmizi LED | GPIO26 (330 ohm) |
-| Buzzer (+) | GPIO27 |
-| LCD I2C | SDA=GPIO21, SCL=GPIO22, 3.3V veya 5V, GND |
-
-> GPIO34 sadece giris (input-only) pinidir; dahili pull-up yoktur. LDR ile
-> gerilim bolucu kuruldugundan sorun olmaz.
-
-## Kutuphaneler
-
-Arduino IDE > Kutuphane Yoneticisi:
-
-- **UniversalTelegramBot** (Brian Lough) - 1.3.0 ile test edildi
-- **ArduinoJson** (v6 veya v7) - 7.4.3 ile test edildi
-- **LiquidCrystal I2C** (Frank de Brabander) - 1.1.2 ile test edildi
-
-Kart paketleri:
-
-- Deneyap: `deneyap:esp32:deneyapkart1Av2`
-- ESP32 DevKit: `esp32:esp32:esp32doit-devkit-v1` (veya `esp32:esp32:esp32`)
+Telegram botu ile ESP32 cihazlar arasındaki köprü. Veritabanı (SQLite) bu bilgisayarda `medibot.db` dosyasında durur.
 
 ## Kurulum
+1. Python 3.10+ kur, sonra: `pip install -r requirements.txt`
+2. `config.example.json` dosyasını `config.json` olarak kopyala ve doldur:
+   - `bot_token`: BotFather'dan aldığın token
+   - `admin_id`: senin sohbet ID'n (değişmez, yönetici sensin)
+   - `reg_key`: cihazların kayıt olurken kullanacağı gizli anahtar (ESP32 kodunda da aynısı olacak)
+3. Çalıştır: `python server.py` (ekranda ESP32 için sunucu adresi yazar, örn. `http://192.168.1.20:8000`)
+4. Windows güvenlik duvarı sorarsa özel ağlara izin ver. ESP32 ve bilgisayar aynı Wi-Fi'da olmalı.
 
-1. `secrets.h` dosyasini acip WiFi, bot token ve chat id bilgilerini girin.
-   Bu dosya `.gitignore` icinde; GitHub'a gitmez.
-2. Kart secimini yapin.
-3. Kodu yukleyin.
-4. Ilk acilista **kutu kapaliyken** LDR kalibrasyonu yapilir.
-5. Telegram'dan `/start` yazarak komutlari gorun.
+## Test
+`pip install pytest httpx` ve `python -m pytest -q` (14 test, Telegram'a bağlanmaz).
 
-## Telegram komutlari
+## Telegram komutları
+- Kullanıcı: `/baglan XXX-XXX`, `/ayril`, `/davet`, `/izle XXX-XXX`, `/yakinlar`, `/yakin_cikar N`, `/rapor`
+- Diğer her mesaj ve komut cihaza iletilir (sadece cihaz sahibinden)
+- Yönetici (`admin_id`): `/admin`, `/engelle ID`, `/engeli_kaldir ID`, `/sil_cihaz CIHAZ_ID`
 
-| Komut | Aciklama |
-|---|---|
-| `/start` / `/help` | Komut listesi |
-| `/aldim` | Ilaci aldim olarak isaretle |
-| `/ertele` | Alarmi 10 dk ertele (alarm calarken) |
-| `/durum` | Son alim, aktif alarm, WiFi durumu |
-| `/saat 09:00 21:00` | Tum alarmlari yeniden ayarla |
-| `/ekle 09:00 Sabah` | Etiketli alarm ekle |
-| `/sil 2` | 2 numarali alarmi sil |
-| `/gun 2 haftasonu` | Gun secimi: `hepsi`, `haftaici`, `haftasonu`, `Pzt,Car,Cum` |
-| `/liste` | Alarmlari listele |
-| `/bugun` | Bugunku alarmlar ve durumlari |
-| `/gecmis` | Son 10 kayit |
+## Cihaz API'si (ESP32 için)
+Kimlik: `X-Device-Id` ve `X-Device-Key` başlıkları.
+- `POST /register` (başlık `X-Reg-Key`) gövde `{"device_id":"ESP32-AABBCC"}` -> `{"secret","code"}`. Secret NVS'e kaydedilir, code LCD'de gösterilir.
+- `GET /poll?ack=N` -> `{"paired","code","commands":[{"id","text"}]}`. İşlenen son komutun id'si bir sonraki poll'da `ack` olarak gönderilir. 120 sn'den eski komutlar silinir.
+- `POST /send` gövde `{"text","to":"owner|all","kb":"alarm|ayar|","viewer_text","edit_message_id","event":{"tur":"alindi|kacirildi|alarm","etiket":"Sabah"}}` -> `{"ok","message_id"}`
 
-## Onemli davranis notlari
-
-- **Kapak tespiti:** Sadece alarm calarken yapilan **kapali -> acik** gecisi
-  "alindi" sayilir. Alarmdan once acik kalan kutu yanlis "alindi" uretmez.
-- **Telafi penceresi:** Alarm dakikasi kacarsa 120 saniye icinde hala tetiklenir.
-  Bu sure icinde birden fazla alarm varsa sirayla calar.
-- **Kalicilik:** Tetiklenen alarmin epoch degeri NVS'te tutulur; reboot ayni
-  dakikada alarmi tekrar caldirmaz.
-- **LDR kalibrasyonu:** Cihaz acilirken kutu kapali olmalidir. Ortam isigi cok
-  degisiyorsa esik degerini (`LDR_ESIK`) kart bolumunden ayarlayin.
-- **TLS:** Varsayilan olarak `setInsecure()` kullanilir. Sertifika dogrulamasi
-  icin `USE_TELEGRAM_CERT` degerini `1` yapin.
-- **LCD adresi:** Modul 0x3F ise `LCD_ADDR` degerini degistirin.
-
-## Derleme testi
-
-Her iki kart icin de basariyla derlendi:
-
-```
-Deneyap 1A v2 : ~900 KB flash, ~47 KB RAM
-ESP32 DevKit  : ~1.09 MB flash, ~51 KB RAM
-```
+## Güvenlik notları
+- LAN'da düz HTTP kullanılır. İnternete açılacaksa HTTPS (ters vekil) gerekir.
+- Eşleştirme ve davet kodları: 6 karakter, 5 hatalı denemede 10 dk kilit.
+- İlaç adı sunucuya gönderilmez, olaylarda sadece etiket ve tür tutulur.
