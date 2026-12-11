@@ -33,6 +33,12 @@ fun WifiSelectScreen(
 
     val activeSsid = if (isCustomSelected) customSsid else selectedSsid
 
+    // Ekran ilk acildiginda liste bossa otomatik tara (bazi cihazlarda
+    // PoP ekranindan sonra tarama baslamamis olabiliyor).
+    LaunchedEffect(Unit) {
+        if (wifiList.isEmpty() && !isScanning) onRefreshWifi()
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -67,6 +73,19 @@ fun WifiSelectScreen(
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
+
+            if (!isScanning && wifiList.isEmpty()) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "Ağ bulunamadı. Cihaz yakında mı? Yenile'ye basıp tekrar dene.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                OutlinedButton(onClick = onRefreshWifi, modifier = Modifier.fillMaxWidth()) {
+                    Text("Yeniden Tara")
+                }
+            }
 
             Spacer(modifier = Modifier.height(8.dp))
 

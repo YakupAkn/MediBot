@@ -1,13 +1,66 @@
 package com.yakupakn.medibot.ui
 
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.yakupakn.medibot.ui.screens.*
+
+private fun isBluetoothEnabled(context: Context): Boolean {
+    return try {
+        val manager = context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
+        manager?.adapter?.isEnabled == true
+    } catch (_: SecurityException) {
+        // Izin henuz verilmemisse izin ekraninin akisina birak.
+        true
+    } catch (_: Exception) {
+        false
+    }
+}
 
 @Composable
 fun MediBotApp(
     viewModel: ProvisioningViewModel = viewModel()
 ) {
+    val context = LocalContext.current
+    var btEnabled by remember { mutableStateOf(isBluetoothEnabled(context)) }
+
+    DisposableEffect(Unit) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(c: Context?, intent: Intent?) {
+                btEnabled = isBluetoothEnabled(context)
+            }
+        }
+        context.registerReceiver(receiver, IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED))
+        onDispose { try { context.unregisterReceiver(receiver) } catch (_: Exception) {} }
+    }
+
+    val enableBtLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { btEnabled = isBluetoothEnabled(context) }
+
+    if (!btEnabled) {
+        BluetoothOffScreen(
+            onEnable = {
+                try {
+                    enableBtLauncher.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
+                } catch (_: Exception) {
+                    try {
+                        context.startActivity(Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS))
+                    } catch (_: Exception) {}
+                }
+            }
+        )
+        return
+    }
+
     val currentScreen by viewModel.currentScreen.collectAsState()
     val discoveredDevices by viewModel.discoveredDevices.collectAsState()
     val isScanningBle by viewModel.isScanningBle.collectAsState()

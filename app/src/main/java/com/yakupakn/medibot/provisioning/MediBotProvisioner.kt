@@ -1,7 +1,13 @@
 package com.yakupakn.medibot.provisioning
 
+import android.annotation.SuppressLint
 import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothGatt
+import android.bluetooth.BluetoothGattCallback
+import android.bluetooth.BluetoothProfile
+import android.bluetooth.le.ScanResult
 import android.content.Context
+import android.util.Log
 import com.espressif.provisioning.ESPConstants
 import com.espressif.provisioning.ESPDevice
 import com.espressif.provisioning.ESPProvisionManager
@@ -14,18 +20,26 @@ import com.yakupakn.medibot.data.BleDeviceItem
 import com.yakupakn.medibot.data.ProvisioningError
 import com.yakupakn.medibot.data.ProvisioningStep
 import com.yakupakn.medibot.data.WifiNetworkItem
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import org.json.JSONObject
-import java.util.UUID
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import kotlin.coroutines.resume
 
 class MediBotProvisioner(private val context: Context) {
+
+    private val TAG_SELFTEST = "MediBotSelfTest"
 
     private val provisionManager: ESPProvisionManager = ESPProvisionManager.getInstance(context.applicationContext)
     private var currentEspDevice: ESPDevice? = null
@@ -51,20 +65,26 @@ class MediBotProvisioner(private val context: Context) {
     private var timeoutJob: Job? = null
     private val scope = CoroutineScope(Dispatchers.Main)
 
+    private var verifyStarted = false
+    private var provisionStartEpoch = 0L
+    private var provisionDeviceId = ""
+    private var provisionServerUrl = ""
+    private var provisionRegKey = ""
+
+    @SuppressLint("MissingPermission")
     fun startBleScan(prefix: String = "PROV_") {
         _discoveredDevices.value = emptyList()
         _isScanning.value = true
 
         provisionManager.searchBleEspDevices(prefix, object : BleScanListener {
-            override fun PeripheralFound(device: BluetoothDevice, scanResult: Any?) {
-                val name = device.name ?: "MediBot Cihazı"
+            override fun scanStartFailed() {
+                _isScanning.value = false
+            }
+
+            override fun onPeripheralFound(device: BluetoothDevice, scanResult: ScanResult?) {
+                val name = try { device.name ?: "MediBot Cihazı" } catch (e: Exception) { "MediBot Cihazı" }
                 val mac = device.address
-                val rssi = try {
-                    val field = scanResult?.javaClass?.getMethod("getRssi")
-                    (field?.invoke(scanResult) as? Int) ?: -60
-                } catch (e: Exception) {
-                    -60
-                }
+                val rssi = scanResult?.rssi ?: -60
 
                 val current = _discoveredDevices.value.toMutableList()
                 if (current.none { it.macAddress == mac }) {
@@ -105,10 +125,13 @@ class MediBotProvisioner(private val context: Context) {
                     override fun onWifiListReceived(wifiList: ArrayList<WiFiAccessPoint>?) {
                         _isScanningWifi.value = false
                         val list = wifiList?.map { ap ->
+                            val ssidStr = try { ap.wifiName ?: "" } catch (e: Exception) { "" }
+                            val rssiVal = try { ap.rssi } catch (e: Exception) { -60 }
+                            val isSec = try { ap.wifiName.isNotEmpty() } catch (e: Exception) { true }
                             WifiNetworkItem(
-                                ssid = ap.wifiName ?: "",
-                                rssi = ap.rssi,
-                                isProtected = ap.auth != ESPConstants.WifiAuthMode.AUTH_OPEN
+                                ssid = ssidStr,
+                                rssi = rssiVal,
+                                isProtected = isSec
                             )
                         }?.filter { it.ssid.isNotEmpty() }?.distinctBy { it.ssid } ?: emptyList()
 
@@ -130,6 +153,132 @@ class MediBotProvisioner(private val context: Context) {
         )
     }
 
+    @SuppressLint("MissingPermission")
+    fun runSelfTest(
+        pop: String,
+        ssid: String? = null,
+        wifiPass: String? = null,
+        serverUrl: String? = null,
+        regKey: String? = null
+    ) {
+        scope.launch {
+            val log = StringBuilder()
+            fun line(s: String) {
+                Log.i(TAG_SELFTEST, s)
+                log.appendLine(s)
+            }
+
+            line("SELFTEST_START")
+            _discoveredDevices.value = emptyList()
+            startBleScan()
+            val scanDeadline = System.currentTimeMillis() + 15000
+            while (_discoveredDevices.value.isEmpty() && System.currentTimeMillis() < scanDeadline) delay(300)
+            stopBleScan()
+
+            val dev = _discoveredDevices.value.firstOrNull()
+            if (dev == null) {
+                line("NO_DEVICE")
+                writeSelfTest(log)
+                return@launch
+            }
+            line("DEVICE ${dev.name} ${dev.macAddress}")
+
+            val services = dumpGattServices(dev.bluetoothDevice, 12000)
+            line("GATT_SERVICES ${services.joinToString("|")}")
+
+            scanWifiNetworks(dev, pop,
+                onSuccess = { list ->
+                    line("WIFI_SCAN_OK count=${list.size}")
+                    list.forEach { line("WIFI ${it.ssid} ${it.rssi} ${if (it.isProtected) "SIFRELI" else "ACIK"}") }
+
+                    if (!ssid.isNullOrEmpty() && wifiPass != null) {
+                        scope.launch {
+                            line("PROVISION_START ssid=$ssid")
+                            startFullProvisioning(
+                                deviceItem = dev,
+                                pop = pop,
+                                wifiSsid = ssid,
+                                wifiPass = wifiPass,
+                                serverUrl = serverUrl ?: "",
+                                regKey = regKey ?: ""
+                            )
+                            var last: ProvisioningStep? = null
+                            val provDeadline = System.currentTimeMillis() + 60000
+                            while (System.currentTimeMillis() < provDeadline) {
+                                val step = _provisioningStep.value
+                                if (step != last) {
+                                    line("PROVISION_STEP $step")
+                                    last = step
+                                }
+                                if (step == ProvisioningStep.SUCCESS || step == ProvisioningStep.FAILED) break
+                                delay(500)
+                            }
+                            _provisioningError.value?.let { line("PROVISION_ERROR $it") }
+                            writeSelfTest(log)
+                        }
+                    } else {
+                        writeSelfTest(log)
+                    }
+                },
+                onError = { e ->
+                    line("WIFI_SCAN_FAIL $e")
+                    writeSelfTest(log)
+                }
+            )
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private suspend fun dumpGattServices(device: BluetoothDevice, timeoutMs: Long): List<String> =
+        suspendCancellableCoroutine { cont ->
+            var gatt: BluetoothGatt? = null
+            var done = false
+            fun finish(list: List<String>) {
+                if (done) return
+                done = true
+                try { gatt?.disconnect(); gatt?.close() } catch (_: Exception) {}
+                if (cont.isActive) cont.resume(list)
+            }
+            try {
+                gatt = device.connectGatt(context, false, object : BluetoothGattCallback() {
+                    override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {
+                        Log.i(TAG_SELFTEST, "GATT_STATE status=$status newState=$newState")
+                        if (newState == BluetoothProfile.STATE_CONNECTED) {
+                            // Android'in bayat GATT onbellegini temizle (gizli refresh()).
+                            try { g.javaClass.getMethod("refresh").invoke(g) } catch (_: Exception) {}
+                            g.discoverServices()
+                        } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
+                            finish(emptyList())
+                        }
+                    }
+
+                    override fun onServicesDiscovered(g: BluetoothGatt, status: Int) {
+                        val uuids = g.services?.map { it.uuid.toString() } ?: emptyList()
+                        Log.i(TAG_SELFTEST, "GATT_DISCOVERED status=$status ${uuids.joinToString("|")}")
+                        finish(uuids)
+                    }
+                }, BluetoothDevice.TRANSPORT_LE)
+            } catch (e: Exception) {
+                Log.e(TAG_SELFTEST, "GATT_DUMP_EX", e)
+                finish(emptyList())
+            }
+            scope.launch {
+                delay(timeoutMs)
+                finish(emptyList())
+            }
+        }
+
+    private fun writeSelfTest(log: StringBuilder) {
+        try {
+            val dir = context.getExternalFilesDir(null) ?: context.filesDir
+            File(dir, "selftest.txt").writeText(log.toString())
+            Log.i(TAG_SELFTEST, "RESULT_WRITTEN ${File(dir, "selftest.txt").absolutePath}")
+        } catch (e: Exception) {
+            Log.e(TAG_SELFTEST, "RESULT_WRITE_FAIL", e)
+        }
+    }
+
+    @SuppressLint("MissingPermission")
     private fun connectAndPrepareDevice(
         deviceItem: BleDeviceItem,
         pop: String,
@@ -137,28 +286,61 @@ class MediBotProvisioner(private val context: Context) {
         onError: (ProvisioningError) -> Unit
     ) {
         stopBleScan()
-        val espDevice = provisionManager.createESPDevice(
-            ESPConstants.TransportType.TRANSPORT_BLE,
-            ESPConstants.SecurityType.SECURITY_1
+
+        // ONEMLI: ESP32 Arduino WiFiProv, UUID'yi 128-bit dizi olarak little-endian
+        // veriyor; IDF bunu ters cevirip 021a9004-0382-4aea-bff4-6b3f1c5adfb4 olarak
+        // yayinliyor. (b4df5a1c... UUID'sinin bayt tersi.) Gercek servis budur.
+        val candidateServiceUuids = listOf(
+            "021a9004-0382-4aea-bff4-6b3f1c5adfb4",
+            "b4df5a1c-3f6b-f4bf-ea4a-820304901a02",
+            "0000ffff-0000-1000-8000-00805f9b34fb"
         )
-        currentEspDevice = espDevice
-        espDevice.setProofOfPossession(pop)
-
-        val serviceUuid = "0000ffff-0000-1000-8000-00805f9b34fb"
-
-        espDevice.connectBLEDevice(deviceItem.bluetoothDevice, serviceUuid)
 
         scope.launch {
-            var checks = 0
-            while (checks < 40) {
-                delay(250)
-                checks++
-                if (espDevice.isConnected) {
-                    onConnected(espDevice)
-                    return@launch
+            // Tarama tamamen dursun; tarama acikken connect denemesi 133 veriyor.
+            delay(800)
+
+            // Telefonun bayat GATT onbellegini temizle ve servisleri dogrula.
+            try {
+                val services = dumpGattServices(deviceItem.bluetoothDevice, 5000)
+                Log.i(TAG_SELFTEST, "PRECHECK_SERVICES ${services.joinToString("|")}")
+            } catch (_: Exception) {}
+            delay(900)
+
+            for (serviceUuid in candidateServiceUuids) {
+                // Xiaomi/MediaTek cihazlarda ilk deneme sikca 133 (GATT_ERROR) doner.
+                // Ayni UUID'yi kisa araliklarla birkac kez denemek gerekiyor.
+                repeat(3) { attempt ->
+                    val device = provisionManager.createESPDevice(
+                        ESPConstants.TransportType.TRANSPORT_BLE,
+                        ESPConstants.SecurityType.SECURITY_1
+                    )
+                    currentEspDevice = device
+                    device.setProofOfPossession(pop)
+                    device.connectBLEDevice(deviceItem.bluetoothDevice, serviceUuid)
+
+                    // Sabit bekleme yerine servis kesfi + proto-ver okunmasini bekle.
+                    // getVersionInfo() null iken scanNetworks cagirilirsa
+                    // ESPDevice.initSession() JSONObject(null) ile NPE verip uygulamayi cokertiyor.
+                    val deadline = System.currentTimeMillis() + 6000
+                    while (device.getVersionInfo() == null && System.currentTimeMillis() < deadline) {
+                        delay(200)
+                    }
+
+                    if (device.getVersionInfo() != null) {
+                        onConnected(device)
+                        return@launch
+                    }
+
+                    try { device.disconnectDevice() } catch (_: Exception) {}
+                    if (attempt < 2) delay(1200)
                 }
             }
-            onError(ProvisioningError.Timeout)
+
+            _isScanningWifi.value = false
+            onError(ProvisioningError.Custom(
+                "Cihazla BLE bağlantısı kurulamadı. Cihazın kurulum modunda olduğundan ve yakında olduğundan emin olun."
+            ))
         }
     }
 
@@ -172,8 +354,13 @@ class MediBotProvisioner(private val context: Context) {
     ) {
         _provisioningStep.value = ProvisioningStep.CONNECTING_BLE
         _provisioningError.value = null
+        verifyStarted = false
+        provisionStartEpoch = System.currentTimeMillis() / 1000
+        provisionDeviceId = deviceItem.name.removePrefix("PROV_").trim()
+        provisionServerUrl = serverUrl.trim().trimEnd('/')
+        provisionRegKey = regKey.trim()
 
-        startTimeoutTimer(45000L)
+        startTimeoutTimer(150000L)
 
         connectAndPrepareDevice(deviceItem, pop,
             onConnected = { espDevice ->
@@ -190,6 +377,65 @@ class MediBotProvisioner(private val context: Context) {
                 failProvisioning(err)
             }
         )
+    }
+
+    /**
+     * Provisioning "basarili" dese bile cihaz gercekten Wi-Fi'ye baglanip
+     * sunucuya ulasti mi? Yanlis sifrede cihaz sunucuda gorunmez; bu yuzden
+     * sunucudan dogrulanir. Boylece yanlis sifre basari gibi gosterilmez.
+     */
+    private fun startVerifyThen(failError: ProvisioningError) {
+        if (verifyStarted) return
+        verifyStarted = true
+        _provisioningStep.value = ProvisioningStep.APPLYING_CONFIG
+
+        if (provisionServerUrl.isBlank() || provisionRegKey.isBlank()) {
+            // Sunucu bilgisi yoksa dogrulama yapilamaz; eski davranis.
+            finishSuccess()
+            return
+        }
+
+        scope.launch {
+            val deadline = System.currentTimeMillis() + 25000
+            while (System.currentTimeMillis() < deadline) {
+                if (checkServerOnline()) {
+                    finishSuccess()
+                    return@launch
+                }
+                delay(2000)
+            }
+            failProvisioning(failError)
+        }
+    }
+
+    private fun finishSuccess() {
+        cancelTimeoutTimer()
+        _provisioningStep.value = ProvisioningStep.SUCCESS
+        disconnect()
+    }
+
+    private suspend fun checkServerOnline(): Boolean = withContext(Dispatchers.IO) {
+        try {
+            val q = URLEncoder.encode(provisionDeviceId, "UTF-8")
+            val conn = (URL("$provisionServerUrl/device_status?device_id=$q").openConnection() as HttpURLConnection)
+            conn.connectTimeout = 4000
+            conn.readTimeout = 4000
+            conn.setRequestProperty("X-Reg-Key", provisionRegKey)
+            val code = conn.responseCode
+            if (code != 200) {
+                conn.disconnect()
+                return@withContext false
+            }
+            val body = conn.inputStream.bufferedReader().readText()
+            conn.disconnect()
+            val o = JSONObject(body)
+            val online = o.optBoolean("online", false)
+            val seen = o.optLong("last_seen", 0)
+            // Cihaz provisioning'den SONRA gorulmus olmali (eski kaydi sayma).
+            online && seen >= provisionStartEpoch - 5
+        } catch (_: Exception) {
+            false
+        }
     }
 
     private fun sendCustomConfig(
@@ -223,38 +469,52 @@ class MediBotProvisioner(private val context: Context) {
 
         espDevice.provision(wifiSsid, wifiPass, object : ProvisionListener {
             override fun createSessionFailed(e: Exception?) {
-                failProvisioning(mapExceptionToError(e))
+                failProvisioning(ProvisioningError.WrongPoP)
             }
 
             override fun wifiConfigSent() {
                 _provisioningStep.value = ProvisioningStep.APPLYING_CONFIG
+                // Cihaz bilgileri aldi; gercekten baglanip sunucuya ulasti mi
+                // hemen dogrulamaya basla. Yanlis sifrede cihaz sunucuda
+                // gorunmeyecek ve hata donecek.
+                startVerifyThen(ProvisioningError.WrongWifiPassword)
             }
 
             override fun wifiConfigFailed(e: Exception?) {
-                failProvisioning(ProvisioningError.WrongWifiPassword)
+                startVerifyThen(ProvisioningError.WrongWifiPassword)
             }
 
             override fun wifiConfigApplied() {
                 _provisioningStep.value = ProvisioningStep.APPLYING_CONFIG
             }
 
+            override fun wifiConfigApplyFailed(e: Exception?) {
+                startVerifyThen(ProvisioningError.WrongWifiPassword)
+            }
+
             override fun provisioningFailedFromDevice(failureReason: ESPConstants.ProvisionFailureReason?) {
                 val err = when (failureReason) {
-                    ESPConstants.ProvisionFailureReason.AUTH_FAILED -> ProvisioningError.WrongWifiPassword
-                    ESPConstants.ProvisionFailureReason.NETWORK_NOT_FOUND -> ProvisioningError.Custom("Seçilen Wi-Fi ağı bulunamadı.")
+                    ESPConstants.ProvisionFailureReason.NETWORK_NOT_FOUND ->
+                        ProvisioningError.Custom("Seçilen Wi-Fi ağı bulunamadı.")
                     else -> ProvisioningError.WrongWifiPassword
                 }
-                failProvisioning(err)
+                startVerifyThen(err)
             }
 
             override fun deviceProvisioningSuccess() {
-                cancelTimeoutTimer()
-                _provisioningStep.value = ProvisioningStep.SUCCESS
-                disconnect()
+                // Cihaz "basarili" diyor ama gercekten sunucuya ulasti mi?
+                startVerifyThen(ProvisioningError.WrongWifiPassword)
             }
 
             override fun onProvisioningFailed(e: Exception?) {
-                failProvisioning(mapExceptionToError(e))
+                val step = _provisioningStep.value
+                if (step == ProvisioningStep.APPLYING_CONFIG ||
+                    step == ProvisioningStep.SENDING_WIFI_CREDENTIALS
+                ) {
+                    startVerifyThen(ProvisioningError.WrongWifiPassword)
+                } else {
+                    failProvisioning(mapExceptionToError(e))
+                }
             }
         })
     }

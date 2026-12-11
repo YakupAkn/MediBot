@@ -3,6 +3,10 @@ config.json
 *.bak
 build/
 .vscode/
+.gradle/
+.idea/
+local.properties
+*.iml
 
 # SQLite
 *.db
