@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>MediBot — İlacını asla kaçırma</title>
+<meta name="description" content="ESP32 tabanlı akıllı ilaç hatırlatıcı. 16x2 LCD, Telegram bildirimi, BLE ile 3 dakikada kurulum." />
+<meta name="theme-color" content="#05080c" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23070f13'/%3E%3Cpath d='M16 8v16M8 16h16' stroke='%233ff0c4' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="./assets/css/style.css" />
+</head>
+<body>
+
+<div class="bg" aria-hidden="true">
+  <div class="bg-grid"></div>
+  <div class="bg-glow bg-glow--teal"></div>
+  <div class="bg-glow bg-glow--indigo"></div>
+  <div class="bg-glow bg-glow--amber"></div>
+  <div class="bg-noise"></div>
+</div>
+
+<canvas id="scene" aria-hidden="true"></canvas>
+<div id="labels" class="labels" aria-hidden="true"></div>
+
+<div class="progress" aria-hidden="true"><span id="progressBar"></span></div>
+
+<header class="nav">
+  <a class="nav__brand" href="#hero">
+    <svg class="nav__mark" viewBox="0 0 40 40" aria-hidden="true">
+      <rect x="1" y="1" width="38" height="38" rx="11" fill="none" stroke="url(#mg)" stroke-width="1.5"/>
+      <path d="M20 12v16M12 20h16" stroke="#3ff0c4" stroke-width="4" stroke-linecap="round"/>
+      <defs><linearGradient id="mg" x1="0" y1="0" x2="40" y2="40">
+        <stop stop-color="#3ff0c4" stop-opacity=".9"/><stop offset="1" stop-color="#3ff0c4" stop-opacity=".1"/>
+      </linearGradient></defs>
+    </svg>
+    <span>MediBot</span>
+  </a>
+  <nav class="nav__links" aria-label="Bölümler">
+    <a href="#features">Özellikler</a>
+    <a href="#inside">İç donanım</a>
+    <a href="#setup">Kurulum</a>
+    <a href="#errors">Hata analizi</a>
+  </nav>
+  <span class="nav__chip"><i></i>v2.1.21</span>
+</header>
+
+<main id="main">
+
+  <section id="hero" class="section section--hero" data-scene="hero">
+    <div class="wrap hero__inner">
+      <div class="hero__copy">
+        <p class="eyebrow"><span class="dot"></span>ESP32 · BLE kurulum · Telegram bildirim</p>
+        <h1 class="h1">
+          İlacını<br />
+          <span class="grad">asla kaçırma.</span>
+        </h1>
+        <p class="lead">
+          MediBot, doğru saatte LCD'de yazar, buzzer ile seslenir, ışık sensörüyle
+          ilacın gerçekten alındığını doğrular ve sonucu Telegram'dan bildirir.
+        </p>
+        <div class="hero__actions">
+          <a class="btn btn--primary" href="#setup">
+            Kurulumu gör
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13m0 0-5-5m5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </a>
+          <a class="btn btn--ghost" href="#inside">İçini aç</a>
+        </div>
+        <dl class="hero__stats">
+          <div><dt>16×2</dt><dd>LCD ekran</dd></div>
+          <div><dt>~3 dk</dt><dd>BLE kurulum</dd></div>
+          <div><dt>7/24</dt><dd>alarm takibi</dd></div>
+        </dl>
+      </div>
+      <div class="hero__aside" aria-hidden="true">
+        <span class="hero__hint">Sürükle & döndür</span>
+      </div>
+    </div>
+    <div class="scroll-hint" aria-hidden="true">
+      <span>Kaydır</span>
+      <i></i>
+    </div>
+  </section>
+
+  <section id="features" class="section" data-scene="features">
+    <div class="wrap">
+      <div class="section__head">
+        <p class="eyebrow">Neden MediBot</p>
+        <h2 class="h2">Kutunun ötesinde bir <span class="grad">hatırlatıcı</span>.</h2>
+        <p class="section__sub">Sadece alarm çalmaz; ilacın alınıp alınmadığını anlar, seni ve yakınlarını bilgilendirir.</p>
+      </div>
+      <div class="cards">
+        <article class="card">
+          <div class="card__icon card__icon--teal">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4 3 11l7 2 2 7 9-16Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+          </div>
+          <h3>Telegram bildirimi</h3>
+          <p>Alarm çaldığında, ilaç alındığında veya atlandığında anında mesaj. Cihazı bağla, gerisini sunucu halleder.</p>
+          <span class="card__tag">/baglan · /rapor</span>
+        </article>
+        <article class="card">
+          <div class="card__icon card__icon--amber">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="7" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 9v4l2.5 2M9 3h6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+          </div>
+          <h3>Alarm önceliği</h3>
+          <p>Aynı saate düşen alarmlar sıraya girer, çakışmaz. Deneme süresi ve erteleme (snooze) desteklenir.</p>
+          <span class="card__tag">çakışmasız zamanlama</span>
+        </article>
+        <article class="card">
+          <div class="card__icon card__icon--indigo">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17c2.5 0 3-9 8-9s5.5 9 8 9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="12" cy="8" r="1.6" fill="currentColor"/></svg>
+          </div>
+          <h3>LDR ile doğrulama</h3>
+          <p>Kutu kapağı açıldığında ortam ışığı değişir. MediBot bunu "ilaç alındı" sinyali olarak yorumlar.</p>
+          <span class="card__tag">GPIO34 · analog</span>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="inside" class="section section--inside" data-scene="inside">
+    <div class="wrap inside__inner">
+      <div class="section__head section__head--left">
+        <p class="eyebrow">Cutaway</p>
+        <h2 class="h2">İçinde ne var?</h2>
+        <p class="section__sub">Kapağı açtık. Listeden bir bileşenin üzerine gel, kutuda ışığı yansın.</p>
+      </div>
+      <ul class="parts" id="parts">
+        <li class="part" data-part="esp32" tabindex="0">
+          <span class="part__idx">01</span>
+          <div>
+            <h3>ESP32 DevKit</h3>
+            <p>Wi-Fi + BLE, tüm mantığın merkezi.</p>
+          </div>
+          <span class="part__pin">GPIO</span>
+        </li>
+        <li class="part" data-part="lcd" tabindex="0">
+          <span class="part__idx">02</span>
+          <div>
+            <h3>16×2 I2C LCD</h3>
+            <p>Saat, alarm ve durum mesajları.</p>
+          </div>
+          <span class="part__pin">21 / 22</span>
+        </li>
+        <li class="part" data-part="buzzer" tabindex="0">
+          <span class="part__idx">03</span>
+          <div>
+            <h3>Aktif buzzer</h3>
+            <p>Alarm sesi; sunucu yokken nazik aralıkla çalar.</p>
+          </div>
+          <span class="part__pin">27</span>
+        </li>
+        <li class="part" data-part="leds" tabindex="0">
+          <span class="part__idx">04</span>
+          <div>
+            <h3>Durum LED'leri</h3>
+            <p>Mavi: bağlantı · Kırmızı: alarm.</p>
+          </div>
+          <span class="part__pin">25 / 26</span>
+        </li>
+        <li class="part" data-part="ldr" tabindex="0">
+          <span class="part__idx">05</span>
+          <div>
+            <h3>LDR ışık sensörü</h3>
+            <p>Kapağın açıldığını algılar, ilacı doğrular.</p>
+          </div>
+          <span class="part__pin">34</span>
+        </li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="setup" class="section section--setup" data-scene="setup">
+    <div class="wrap setup__inner">
+      <div class="section__head section__head--left">
+        <p class="eyebrow">Kurulum</p>
+        <h2 class="h2">3 dakikada <span class="grad">hazır</span>.</h2>
+        <p class="section__sub">Telefonundan Bluetooth ile bağlan; Wi-Fi bilgisini gir. Cihaz kendi kendine sunucuya kaydolur.</p>
+      </div>
+      <ol class="steps">
+        <li class="step"><span>1</span><div><h3>Bluetooth'u aç</h3><p>Uygulama cihazı otomatik tarar.</p></div></li>
+        <li class="step"><span>2</span><div><h3>PoP kodunu gir</h3><p>Seri portta / ekranda yazan 8 haneli kod.</p></div></li>
+        <li class="step"><span>3</span><div><h3>Wi-Fi'yi seç</h3><p>Ağ listesinden seç, şifreyi yaz.</p></div></li>
+        <li class="step"><span>4</span><div><h3>Doğrula</h3><p>Cihaz sunucuda görününce kurulum tamam.</p></div></li>
+      </ol>
+      <p class="setup__note">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 13 4 4L19 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Yanlış şifre sessizce “başarılı” görünmez — cihaz sunucuya ulaşmazsa uygulama hata verir.
+      </p>
+    </div>
+  </section>
+
+  <section id="errors" class="section section--errors" data-scene="errors">
+    <div class="wrap">
+      <div class="section__head">
+        <p class="eyebrow">Saha raporu</p>
+        <h2 class="h2">Hatalar <span class="grad">kayıt altında</span>.</h2>
+        <p class="section__sub">Geliştirme boyunca karşılaştığımız 9 kaydın katman dağılımı ve zaman içinde çözülme hızı.</p>
+      </div>
+
+      <div class="stats">
+        <div class="stat"><strong>9</strong><span>kayıtlı hata</span></div>
+        <div class="stat"><strong>6</strong><span>tamamen çözüldü</span></div>
+        <div class="stat"><strong>2</strong><span>kısmen çözüldü</span></div>
+        <div class="stat"><strong>1</strong><span>test bekliyor</span></div>
+      </div>
+
+      <div class="charts">
+        <figure class="chart-card">
+          <figcaption>
+            <h3>Katmana göre dağılım</h3>
+            <p>9 kaydın hangi katmanda oluştuğu</p>
+          </figcaption>
+          <div class="chart-box"><canvas id="chartLayer" height="320"></canvas></div>
+        </figure>
+        <figure class="chart-card">
+          <figcaption>
+            <h3>Zaman içinde çözülme</h3>
+            <p>Kümülatif açılan ve çözülen hata sayısı</p>
+          </figcaption>
+          <div class="chart-box"><canvas id="chartTimeline" height="320"></canvas></div>
+        </figure>
+      </div>
+      <p class="footnote">Veriler <code>HATA_KAYDI.json</code> ve git geçmişinden üretildi · son güncelleme 12.12.2026</p>
+    </div>
+  </section>
+
+  <footer class="footer" id="footer" data-scene="footer">
+    <div class="wrap footer__inner">
+      <div>
+        <p class="eyebrow">MediBot</p>
+        <h2 class="h2">İlacın saati<br /><span class="grad">hiç şaşmasın.</span></h2>
+        <p class="section__sub">ESP32 · BLE provisioning · Telegram bot · açık kaynak donanım.</p>
+        <div class="footer__actions">
+          <a class="btn btn--primary" href="#hero">Başa dön</a>
+          <a class="btn btn--ghost" href="https://core.telegram.org/bots" target="_blank" rel="noreferrer">Telegram Bot API</a>
+        </div>
+      </div>
+      <div class="footer__meta">
+        <div><span>Sürüm</span><b>v2.1.21</b></div>
+        <div><span>Kart</span><b>ESP32 DevKit</b></div>
+        <div><span>Ekran</span><b>16×2 I2C LCD</b></div>
+        <div><span>Kurulum</span><b>BLE · PoP</b></div>
+      </div>
+    </div>
+    <div class="wrap footer__bottom">
+      <span>© 2026 MediBot</span>
+      <span>Tasarım &amp; donanım: MediBot ekibi</span>
+    </div>
+  </footer>
+
+</main>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three.module.js",
+    "three/addons/": "./vendor/addons/"
+  }
+}
+</script>
+<script src="./vendor/chart.umd.min.js"></script>
+<script type="module" src="./assets/js/main.js"></script>
+</body>
+</html>
