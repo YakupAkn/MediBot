@@ -768,7 +768,8 @@ export function createScene(canvas, labelEls = {}) {
     const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)));
     const geo = new THREE.TubeGeometry(curve, 40, radius, 6, false);
     const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
-      color, roughness: 0.55, metalness: 0.05, envMapIntensity: 0.35,
+      color: new THREE.Color(color).multiplyScalar(0.62),
+      roughness: 0.78, metalness: 0.04, envMapIntensity: 0.22,
     }));
     m.castShadow = true;
     inside.add(m);
@@ -1018,6 +1019,7 @@ export function createScene(canvas, labelEls = {}) {
   let pointer = { x: 0, y: 0 };
   let drag = { active: false, x: 0, y: 0, rx: 0, ry: 0, vx: 0, vy: 0 };
   let labelsOn = false;
+  let labelSolo = null;
   let phoneScale = 0.001;
   let rigShow = 1;
   let doorAngle = 0;
@@ -1029,6 +1031,11 @@ export function createScene(canvas, labelEls = {}) {
 
   function setLabels(on) {
     labelsOn = on;
+  }
+
+  // Sadece verilen parçanın etiketi görünsün (hover/focus). null => otomatik mod.
+  function setLabelSolo(id) {
+    labelSolo = id || null;
   }
 
   /* ---------- Boyut ---------- */
@@ -1071,11 +1078,11 @@ export function createScene(canvas, labelEls = {}) {
 
   // Etiketler ekranda üst üste binmesin diye sabit ofsetler (px)
   const LABEL_OFFSET = {
-    esp32: { x: -66, y: 44 },
-    lcd: { x: -30, y: -56 },
-    buzzer: { x: -30, y: -54 },
-    leds: { x: 40, y: 66 },
-    ldr: { x: -78, y: -30 },
+    lcd:    { x: -10, y: -96 },
+    buzzer: { x: 168, y: 8 },
+    leds:   { x: 26, y: 130 },
+    esp32:  { x: -120, y: 96 },
+    ldr:    { x: -168, y: 28 },
   };
 
   const labelRefs = {};
@@ -1093,7 +1100,7 @@ export function createScene(canvas, labelEls = {}) {
       if (!anchor) return;
       anchor.getWorldPosition(tmpV);
       tmpV.project(camera);
-      const visible = labelsOn && tmpV.z < 1;
+      const visible = tmpV.z < 1 && (labelSolo ? labelSolo === id : labelsOn);
       const x = (tmpV.x * 0.5 + 0.5) * w;
       const y = (-tmpV.y * 0.5 + 0.5) * h;
       if (visible) {
@@ -1237,6 +1244,7 @@ export function createScene(canvas, labelEls = {}) {
   return {
     setProgress,
     setLabels,
+    setLabelSolo,
     onFrame,
     get responsive() { return isNarrow(); },
     dispose() {

@@ -93,12 +93,8 @@ updateScroll();
 
 let hoveredPart = null;
 
-sceneApi?.onFrame(({ tSmooth }) => {
-  const on = !reduceMotion &&
-    tSmooth > 1.72 && tSmooth < 2.42 &&
-    window.innerWidth >= 900;
-  sceneApi.setLabels(on);
-});
+// Etiketler yalnızca parça listesinde hover/focus olunca görünür.
+sceneApi?.setLabels(false);
 
 /* ---------- Parça listesi etkileşimi ---------- */
 
@@ -111,12 +107,13 @@ document.querySelectorAll(".part").forEach((part) => {
     Object.entries(labelEls).forEach(([k, el]) => el.classList.toggle("is-dim", k !== id));
     labelEls[id]?.classList.add("is-hot");
     // bölüm dışındaysa da ilgili etiketi göster
-    if (window.innerWidth >= 900) labelEls[id]?.classList.add("is-on");
+    sceneApi?.setLabelSolo(id);
   };
   const leave = () => {
     hoveredPart = null;
     part.classList.remove("is-active");
     Object.values(labelEls).forEach((el) => el.classList.remove("is-dim", "is-hot"));
+  sceneApi?.setLabelSolo(null);
   };
 
   part.addEventListener("pointerenter", enter);
