@@ -516,6 +516,27 @@ def create_app(cfg, db, tg):
                  "VALUES(?,?,?,?)", (body.device_id, sha(secret), code, int(time.time())))
         return {"secret": secret, "code": code, "paired": False}
 
+    @app.get("/device_status")
+    def device_status(device_id: str = "", x_reg_key: str = Header(default="")):
+        """Uygulama, provisioning sonrasi cihazin gercekten internete cikip
+        sunucuya ulastigini dogrulamak icin kullanir. Boylece yanlis Wi-Fi
+        sifresi 'basarili' gibi gorunmez."""
+        if not hmac.compare_digest(x_reg_key, str(cfg["reg_key"])):
+            raise HTTPException(401, "yetkisiz")
+        row = db.one(
+            "SELECT son_gorulme, surum, sahip_chat_id FROM devices WHERE device_id=?",
+            (device_id,))
+        if not row:
+            return {"online": False, "last_seen": 0, "paired": False, "fw": None}
+        now = int(time.time())
+        seen = row["son_gorulme"] or 0
+        return {
+            "online": (now - seen) < 30,
+            "last_seen": seen,
+            "paired": row["sahip_chat_id"] is not None,
+            "fw": row["surum"],
+        }
+
     @app.get("/poll")
     def poll(ack: int = 0, dev=Depends(auth), x_fw: str = Header(default="")):
         now, did = int(time.time()), dev["device_id"]

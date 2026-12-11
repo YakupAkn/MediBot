@@ -1,7 +1,12 @@
 /*
   MediBot:
   merhaba dostum, demek kodu okumaya geldin, hoş geldin gel otur şöyle, bu sefer neler değişti anlatayım sana
-  Surum: v2.1.17
+  Surum: v2.1.20
+  ---------------------------------------------------------------------------
+  ESP32 Arduino core 3.3.12 (IDF 5.x) uyumlu. BLE provisioning API'si 3.x'e gore guncellendi.
+  ONEMLI: BLE provisioning kodu buyuk oldugu icin Arduino IDE'de
+  Tools > Partition Scheme > "Huge APP (3MB No OTA/1MB SPIFFS)" secilmeli,
+  yoksa "Sketch too big" hatasi alinir.
   ---------------------------------------------------------------------------
   iki kart destekliyoruz:
     - Deneyap Kart 1A v2
@@ -47,6 +52,16 @@
 
   NOT: Wi-Fi ve sunucu bilgileri secrets.h dosyasinda tutulur. o dosyayı kimseyle paylaşma, github'a da atma!
 
+  SURUM NOTLARI 2.1.21
+  2.1.21: BLE kurulum artik SECURITY_1 (PoP dogrulamali) modda baslatiliyor.
+  Onceden core varsayilani SECURITY_0'a dustugu icin yanlis PoP kodu da kabul
+  ediliyordu; artik PoP yanlissa uygulama oturum acamiyor.
+  SURUM NOTLARI 2.1.19
+  2.1.19: Kurulum moduna girerken provisioning durumu sifirlaniyor (reset_provisioned=true).
+  Boylece daha once kurulmus cihaz da BLE ile yeniden gorunur hale geliyor.
+  SURUM NOTLARI 2.1.18
+  2.1.18: ESP32 Arduino core 3.3.12 uyumu. WiFiProv/WiFiProvisioning API degisiklikleri
+  (endProvision, NETWORK_PROV_*, protocomm session_id, custom endpoint kaydi) duzeltildi.
   SURUM NOTLARI 2.1.17
   1.x dönemi cihazın telegram ile direkt konuştuğu dönemdi (1.2 --> 1.3 --> 1.4 --> 1.4.2 --> 1.4.3 --> küçük kısımlar için çift hane).
   2.0 sunucu dönemi başladı, 2.1 ile kuyruk ve yeniden deneme geldi, .17 de aradaki bin tane hata düzeltmesi :D
@@ -70,6 +85,7 @@
 #include <Wire.h>
 #include <time.h>
 #include <WiFiProv.h>
+#include <network_provisioning/manager.h>
 #include <esp_wifi.h>
 #include <esp_bt.h>
 #include <esp_coexist.h>
@@ -77,11 +93,11 @@
 #include "secrets.h"
 
 #define FW_NAME    "MediBot"
-#define FW_VERSION "2.1.17"
+#define FW_VERSION "2.1.21"
 
 // kartı burdan seçicen
-#define BOARD_DENEYAP_1A_V2
-//#define BOARD_ESP32_DEVKIT
+//#define BOARD_DENEYAP_1A_V2
+#define BOARD_ESP32_DEVKIT
 // BURDA! BURDA!
 
 #if defined(BOARD_DENEYAP_1A_V2) && defined(BOARD_ESP32_DEVKIT)
@@ -112,6 +128,7 @@
 
 // BLE Provisioning değişkenleri
 bool provActive = false;
+unsigned long provFailAt = 0;
 String provPoP = "";
 String serverUrl = "";
 String regKey = "";
@@ -448,14 +465,17 @@ String getOrGeneratePoP() {
 void stopProvisioningMode() {
   if (!provActive) return;
   provActive = false;
-  WiFiProv.end();
-  btStop();
-  esp_bt_controller_disable();
-  esp_bt_controller_deinit();
+  // ESP32 core 3.x: end() yerine endProvision(). BLE bellegi
+  // FREE_BTDM handler'i tarafindan otomatik serbest birakilir.
+  WiFiProv.endProvision();
   Serial.println("BLE Provisioning sonlandirildi ve BLE bellegi serbest birakildi.");
 }
 
-esp_err_t customProvHandler(uint8_t *in_buf, ssize_t in_len, uint8_t **out_buf, ssize_t *out_len, void *priv_data) {
+// ESP32 core 3.x protocomm handler imzasi: ilk parametre session_id
+esp_err_t customProvHandler(uint32_t session_id, const uint8_t *in_buf, ssize_t in_len,
+                            uint8_t **out_buf, ssize_t *out_len, void *priv_data) {
+  (void)session_id;
+  (void)priv_data;
   if (in_buf && in_len > 0) {
     String payload = String((char*)in_buf).substring(0, in_len);
     JDOC(doc);
@@ -473,7 +493,8 @@ esp_err_t customProvHandler(uint8_t *in_buf, ssize_t in_len, uint8_t **out_buf, 
         }
       }
       if (newRegKey.length() > 0) {
-        regKey = newRegKey.trim();
+        newRegKey.trim();  // trim() void dondurur, once kirp sonra ata
+        regKey = newRegKey;
         prefs.putString("reg_key", regKey);
       }
     }
@@ -486,23 +507,52 @@ esp_err_t customProvHandler(uint8_t *in_buf, ssize_t in_len, uint8_t **out_buf, 
 
 void SysProvEvent(arduino_event_t *sys_event) {
   switch (sys_event->event_id) {
-    case ARDUINO_EVENT_WIFI_PROV_CRED_RECV:
+    case ARDUINO_EVENT_PROV_CRED_RECV:
       Serial.println("Wi-Fi bilgileri alindi.");
-      break;
-    case ARDUINO_EVENT_WIFI_PROV_CRED_SUCCESS:
-      Serial.println("Wi-Fi basariyla baglandi, provisioning tamamlandi.");
-      wifiSSID = WiFi.SSID();
-      wifiPass = WiFi.psk();
+      // Bilgileri burada al: CRED_SUCCESS aninda WiFi.SSID() bos olabilir
+      wifiSSID = (const char *)sys_event->event_info.prov_cred_recv.ssid;
+      wifiPass = (const char *)sys_event->event_info.prov_cred_recv.password;
       prefs.putString("ssid", wifiSSID);
       prefs.putString("pass", wifiPass);
+      break;
+    case ARDUINO_EVENT_PROV_CRED_SUCCESS:
+      Serial.println("Wi-Fi basariyla baglandi, provisioning tamamlandi.");
+      prefs.putBool("prov_fail", false);
       stopProvisioningMode();
       break;
-    case ARDUINO_EVENT_WIFI_PROV_CRED_FAIL:
-      Serial.println("Wi-Fi baglanti hatasi.");
+    case ARDUINO_EVENT_PROV_CRED_FAIL:
+      Serial.println("Wi-Fi baglanti hatasi (sifre yanlis olabilir). Kayitli bilgi silindi.");
+      prefs.putBool("prov_fail", true);
+      prefs.remove("ssid");
+      prefs.remove("pass");
+      provFailAt = millis();
       break;
     default:
       break;
   }
+}
+
+void scanAndPrintWifiNetworks() {
+  Serial.println("---- YAKINDAKI WIFI AGINLARI (ESP32 taramasi) ----");
+  WiFi.mode(WIFI_STA);
+  WiFi.disconnect();
+  delay(150);
+  int n = WiFi.scanNetworks(false, true);
+  if (n <= 0) {
+    Serial.println("Ag bulunamadi.");
+  } else {
+    for (int i = 0; i < n; i++) {
+      Serial.printf("%2d) %-28s %4d dBm  %s\n",
+                    i + 1,
+                    WiFi.SSID(i).c_str(),
+                    WiFi.RSSI(i),
+                    (WiFi.encryptionType(i) == WIFI_AUTH_OPEN) ? "Acik" : "Sifreli");
+    }
+  }
+  WiFi.scanDelete();
+  WiFi.mode(WIFI_OFF);
+  delay(150);
+  Serial.println("--------------------------------------------------");
 }
 
 void startProvisioningMode() {
@@ -511,16 +561,56 @@ void startProvisioningMode() {
   provPoP = getOrGeneratePoP();
   String serviceName = "PROV_" + devId;
 
-  WiFi.onEvent(SysProvEvent);
-  WiFiProv.provideCustomData("custom-config", customProvHandler);
+  // Etraftaki aglari ESP32 ile tarayip seri porta yaz (LCD yok, ekran seri port).
+  scanAndPrintWifiNetworks();
 
+  // ESP32 core 3.x: STA hala baglanmaya calisiyorsa provisioning manager
+  // baslatilamaz ("sta is connecting, cannot set config"). Once WiFi'yi durdur.
+  WiFi.disconnect(true);
+  WiFi.mode(WIFI_OFF);
+  delay(200);
+
+  WiFi.onEvent(SysProvEvent);
+
+  // ESP32 core 3.x akisi:
+  // 1) manager'i baslat (provisioning'i henuz baslatma)
+  // 2) custom endpoint'i olustur
+  // 3) provisioning'i baslat
+  // 4) endpoint handler'ini kaydet
+  // 3. parametre reset_provisioned=true: cihaz daha once kurulmus olsa bile
+  // BLE provisioning'i zorla baslat. Aksi halde beginProvision "Already Provisioned"
+  // deyip manager'i kapatiyor ve uygulama cihazi hic goremiyor.
+  WiFiProv.initProvision(NETWORK_PROV_SCHEME_BLE, NETWORK_PROV_SCHEME_HANDLER_FREE_BTDM, true);
+
+  // ONEMLI: initProvision() icindeki WiFi.STA.begin(false), NVS'de kayitli eski
+  // aga otomatik baglanmaya calisir. Tek radyo BLE ile paylasildigi icin BLE
+  // baglantilari 133 (GATT_ERROR) ile duser. Otomatik baglanmayi kapat ve
+  // kayitli eski WiFi bilgisini sil.
+  WiFi.setAutoReconnect(false);
+  WiFi.persistent(false);
+  WiFi.disconnect(true, true);
+  esp_wifi_restore();
+  delay(300);
+
+  if (network_prov_mgr_endpoint_create("custom-config") != ESP_OK) {
+    Serial.println("custom-config endpoint olusturulamadi!");
+  }
+
+  // ONEMLI: Guvenlik SEVIYE 1 (PoP dogrulamali) kullaniliyor.
+  // Arduino core'da NETWORK_PROV_SECURITY varsayilani, sdkconfig'de security
+  // version 0 destekli oldugu icin SECURITY_0'a dusuyor; o durumda PoP kodu
+  // hic kontrol edilmiyordu ve yanlis PoP ile de kurulum yapilabiliyordu.
   WiFiProv.beginProvision(
-    WIFI_PROV_SCHEME_BLE,
-    WIFI_PROV_SCHEME_HANDLER_FREE_BTDM,
-    WIFI_PROV_SECURITY_1,
+    NETWORK_PROV_SCHEME_BLE,
+    NETWORK_PROV_SCHEME_HANDLER_FREE_BTDM,
+    NETWORK_PROV_SECURITY_1,
     provPoP.c_str(),
     serviceName.c_str()
   );
+
+  if (network_prov_mgr_endpoint_register("custom-config", customProvHandler, NULL) != ESP_OK) {
+    Serial.println("custom-config endpoint handler kaydedilemedi!");
+  }
 
   Serial.println("=====================================");
   Serial.println("BLE PROVISIONING MODU ACIK");
@@ -1364,21 +1454,35 @@ void setup() {
 
   String savedSSID = prefs.getString("ssid", "");
   String savedPass = prefs.getString("pass", "");
-  wifiSSID = (savedSSID.length() > 0) ? savedSSID : String(WIFI_SSID);
-  wifiPass = (savedPass.length() > 0) ? savedPass : String(WIFI_PASS);
+  // Kurulumda yanlis sifre girildiyse bu bayrak set edilir. Bu durumda
+  // secrets.h'daki varsayilan bilgiye DONME; dogrudan kurulum moduna gir.
+  // Aksi halde yanlis sifre, derlenmis dogru sifre sayesinde "basarili" gorunur.
+  bool provFailedBefore = prefs.getBool("prov_fail", false);
 
-  if (savedSSID.length() == 0) {
-    startProvisioningMode();
+  if (provFailedBefore) {
+    wifiSSID = "";
+    wifiPass = "";
+  } else {
+    wifiSSID = (savedSSID.length() > 0) ? savedSSID : String(WIFI_SSID);
+    wifiPass = (savedPass.length() > 0) ? savedPass : String(WIFI_PASS);
+
+    if (savedSSID.length() == 0) {
+      wifiSSID = String(WIFI_SSID);
+      wifiPass = String(WIFI_PASS);
+    }
   }
 
-  // adım 1: wi-fi
+  // adım 1: wi-fi (once secrets.h'daki varsayilan bilgiler denenir)
   lcdLine(0, "1/4 WiFi");
-  bool online = bootWifi(15000);
+  bool online = false;
+  if (!provFailedBefore) {
+    online = bootWifi(15000);
+  }
   lcdLine(1, online ? "WiFi: OK" : "WiFi: YOK");
   Serial.println(online ? "WiFi: OK" : "WiFi: YOK");
   delay(500);
 
-  if (!online && savedSSID.length() > 0) {
+  if (!online) {
     startProvisioningMode();
   }
 
@@ -1437,6 +1541,15 @@ void setup() {
 
 void loop() {
   unsigned long now = millis();
+
+  // Provisioning sirasinda Wi-Fi baglantisi basarisiz olduysa (ornegin yanlis
+  // sifre) kisa sure sonra yeniden baslat. Boylece cihaz tekrar kurulum moduna
+  // girer ve kullanici dogru sifreyle yeniden deneyebilir.
+  if (provActive && provFailAt > 0 && now - provFailAt > 2500) {
+    Serial.println("Kurulum modu yeniden baslatiliyor...");
+    delay(200);
+    ESP.restart();
+  }
   struct tm t;
   bool timeOk = (time(nullptr) > 1600000000) && getLocalTime(&t, 0);
 
@@ -1447,7 +1560,8 @@ void loop() {
   }
 
   // wi-fi koptuysa tekrar bağlanmaya çalışıyorum (bloklamadan)
-  if (!wcActive) {
+  // provisioning acikken WiFi.begin cagirmak provisioning'i bozuyor, o yuzden atla
+  if (!wcActive && !provActive) {
     if (WiFi.status() != WL_CONNECTED) {
       if (wifiWasUp) { wifiWasUp = false; wifiDownSince = now; }
       if (now - wifiLastTry > WIFI_RETRY_MS) {
