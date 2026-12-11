@@ -1,4 +1,4 @@
-package com.yakupakn.medibot.ui
+﻿package com.yakupakn.medibot.ui
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
@@ -40,7 +40,7 @@ class ProvisioningViewModel(application: Application) : AndroidViewModel(applica
     var selectedWifiPass: String = ""
         private set
 
-    var serverUrl: String = "http://192.168.1.100:8000"
+    var serverUrl: String = "http://192.168.1.103:8000"
         private set
 
     var regKey: String = ""
