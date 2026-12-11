@@ -947,12 +947,12 @@ export function createScene(canvas, labelEls = {}) {
       rotY: -0.30, door: 0, phone: 0, glow: 0.42, mdist: 1.26, mcy: 0.40, show: 1,
     },
     { // 1 · features — kartlar altta, kutu sağ üstte ve sönük
-      yaw: 0.80, pitch: 0.30, dist: 27.0, cx: 0.60, cy: 0.40, lift: 0.10,
-      rotY: -0.52, door: 0.02, phone: 0, glow: 0.16, mdist: 1.7, mcy: 0.66, show: 1,
+      yaw: 0.78, pitch: 0.24, dist: 18.5, cx: 0.58, cy: 0.24, lift: 0.02,
+      rotY: -0.52, door: 0.02, phone: 0, glow: 0.42, mdist: 0.76, mcy: 0.52, show: 1,
     },
     { // 2 · inside — liste sağda, açık kutu solda (hafif tepeden)
       yaw: 0.24, pitch: 0.36, dist: 8.6, cx: -0.34, cy: -0.02, lift: 0,
-      rotY: 0.18, door: 1, phone: 0, glow: 0.5, mdist: 1.38, mcy: 0.58, show: 1,
+      rotY: 0.18, door: 1, phone: 0, glow: 0.5, mdist: 1.38, mcy: 0.54, show: 1,
     },
     { // 3 · setup — metin solda, kutu + telefon sağda
       yaw: 0.44, pitch: 0.10, dist: 10.4, cx: 0.10, cy: 0.0, lift: 0,
@@ -963,8 +963,8 @@ export function createScene(canvas, labelEls = {}) {
       rotY: -0.92, door: 0.0, phone: 0, glow: 0.12, mdist: 1.4, mcy: 0.6, show: 0,
     },
     { // 5 · footer
-      yaw: 0.98, pitch: 0.05, dist: 15.5, cx: 0.62, cy: 0.36, lift: 0.0,
-      rotY: -0.98, door: 0.0, phone: 0, glow: 0.26, mdist: 1.8, mcy: 0.86, show: 0,
+      yaw: 0.50, pitch: 0.11, dist: 17.5, cx: 0.72, cy: 0.56, lift: 0.0,
+      rotY: -0.24, door: 0.0, phone: 0, glow: 0.34, mdist: 1.7, mcy: 0.62, show: 1,
     },
   ];
 
