@@ -1,0 +1,101 @@
+{
+  "proje": "MediBot",
+  "cihaz": "ESP32 DevKit (ESP32-D0WD-V3)",
+  "cihaz_mac": "8c:94:df:91:5d:70",
+  "telefon": "Xiaomi 23053RN02A (fire_global) - Android",
+  "uygulama_paketi": "com.yakupakn.medibot",
+  "firmware_son_surum": "2.1.20",
+  "kayit_tarihi": "2026-12-11",
+  "hata_kayitlari": [
+    {
+      "id": 1,
+      "baslik": "Uygulama acilista/crash - JSONObject(null) NullPointerException",
+      "katman": "Android uygulama",
+      "belirti": "Baglanti sonrasi uygulama aninda kapaniyor. Logcat: FATAL EXCEPTION main, java.lang.NullPointerException, org.json.JSONObject.<init>, com.espressif.provisioning.ESPDevice.initSession, ESPDevice.scanNetworks, MediBotProvisioner.scanWifiNetworks",
+      "kok_neden": "BLE servis kesfi ve proto-ver okumasi tamamlanmadan scanNetworks() cagriliyordu. Sabit 1.5 sn bekleme yetersizdi; versionInfo null kaldigi icin JSONObject(null) patliyordu.",
+      "cozum": "Sabit delay(1500) kaldirildi. getVersionInfo() dolana kadar (max sure) beklendi; null ise cokme yerine anlasilir hata donduruldu.",
+      "dosya": "app/src/main/java/com/yakupakn/medibot/provisioning/MediBotProvisioner.kt",
+      "durum": "cozuldu"
+    },
+    {
+      "id": 2,
+      "baslik": "Yanlis BLE servis UUID'si",
+      "katman": "Android uygulama",
+      "belirti": "Baglanti kuruluyor gibi gorunuyor ama servis bulunamiyor; provisioning baslamiyor.",
+      "kok_neden": "Uygulama 0000ffff-0000-1000-8000-00805f9b34fb kullaniyordu. Arduino ESP32 WiFiProv ise b4df5a1c-3f6b-f4bf-ea4a-820304901a02 servisini yayinliyor.",
+      "cozum": "UUID b4df5a1c-3f6b-f4bf-ea4a-820304901a02 yapildi; ayrica iki UUID'yi sirayla deneyen fallback eklendi.",
+      "dosya": "app/src/main/java/com/yakupakn/medibot/provisioning/MediBotProvisioner.kt",
+      "durum": "cozuldu"
+    },
+    {
+      "id": 3,
+      "baslik": "BLE 'Service not found!'",
+      "katman": "Android uygulama / BLE",
+      "belirti": "Logcat: Espressif::BLETransport: On services discovered / Service not found!",
+      "kok_neden": "GATT servis tablosunda hedef UUID yok. Firmware surumune gore servis UUID'si degisebiliyor; tek UUID denemesi yetersiz.",
+      "cozum": "b4df5a1c ve 0000ffff UUID'leri sirayla, her biri birden fazla denemeyle aranacak sekilde fallback eklendi.",
+      "dosya": "app/src/main/java/com/yakupakn/medibot/provisioning/MediBotProvisioner.kt",
+      "durum": "cozuldu (fallback)"
+    },
+    {
+      "id": 4,
+      "baslik": "BLE GATT status=133 (GATT_ERROR)",
+      "katman": "Android / BLE",
+      "belirti": "Logcat: BluetoothGatt onClientConnectionState() status=133, Espressif::BLETransport onConnectionStateChange New state 0 Status 133. Baglanti cogu denemede dusuyor.",
+      "kok_neden": "Xiaomi/MediaTek cihazlarda BLE 133 hatasi; ayrica tarama tam durmadan connect denenmesi ve ESP32'nin ayni radyoyu eski WiFi agina baglanmaya calisirken kullanmasi.",
+      "cozum": "Tarama durduktan sonra 800 ms bekleme; her UUID icin 3 deneme ve denemeler arasi 1200 ms bekleme eklendi.",
+      "dosya": "app/src/main/java/com/yakupakn/medibot/provisioning/MediBotProvisioner.kt",
+      "durum": "kismen cozuldu / izleniyor"
+    },
+    {
+      "id": 5,
+      "baslik": "WiFi aglari listelenmiyor",
+      "katman": "Android uygulama",
+      "belirti": "Baglanti sonrasi WiFi ag listesi bos geliyor; manuel SSID/sifre denemesi de basarisiz.",
+      "kok_neden": "BLE oturumu acilamadigi icin scanNetworks cagrisi cihaza ulasmiyordu (crash ve 133 hatalarinin sonucu).",
+      "cozum": "BLE baglanti/crash duzeltmeleri sonrasi WiFi tarama akisi yeniden calisir hale getirildi.",
+      "dosya": "app/src/main/java/com/yakupakn/medibot/provisioning/MediBotProvisioner.kt",
+      "durum": "BLE duzeltmelerine bagli"
+    },
+    {
+      "id": 6,
+      "baslik": "Provisioning baslamiyor ('Already Provisioned')",
+      "katman": "ESP32 firmware",
+      "belirti": "Cihaz daha once kurulmus oldugu icin BLE provisioning baslamiyor, uygulama cihazi goremiyor.",
+      "kok_neden": "initProvision/beginProvision reset_provisioned=false ile cagriliyordu; provisioning durumu sifirlanmiyordu.",
+      "cozum": "initProvision(..., reset_provisioned=true) kullanildi. Ayrica WiFi STA durdurulup konfigurasyon sifirlandi.",
+      "dosya": "medibot/medibot.ino",
+      "durum": "cozuldu"
+    },
+    {
+      "id": 7,
+      "baslik": "custom-config endpoint handler kaydedilemedi",
+      "katman": "ESP32 firmware",
+      "belirti": "Seri log: custom-config endpoint handler kaydedilemedi / Provisioning manager not initialized",
+      "kok_neden": "ESP32 core 3.x'te endpoint olusturma/kaydetme sirasi ve protocomm handler imzasi (session_id) farkli.",
+      "cozum": "Akis duzeltildi: initProvision -> endpoint_create -> beginProvision -> endpoint_register. Handler yeni imzaya uyarlandi.",
+      "dosya": "medibot/medibot.ino",
+      "durum": "cozuldu"
+    },
+    {
+      "id": 8,
+      "baslik": "ESP32 eski WiFi agina (telefon hotspot) otomatik baglanmaya calisiyor",
+      "katman": "ESP32 firmware",
+      "belirti": "Telefon logcat hostapd: STA 8c:94:df:91:5d:70 associated / AP-STA-POSSIBLE-PSK-MISMATCH tekrarliyor. BLE baglantilari 133 ile dusuyor.",
+      "kok_neden": "WiFiProv.initProvision() icindeki WiFi.STA.begin(false) NVS'de kayitli eski aga otomatik baglaniyor. Tek 2.4GHz radyo WiFi ve BLE tarafindan paylasildigi icin BLE bozuluyor. esp_wifi_restore() WiFi baslatilmadan once cagrildigi icin etkisizdi.",
+      "cozum": "initProvision'dan SONRA WiFi.setAutoConnect(false), WiFi.persistent(false), WiFi.disconnect(true, true) ve esp_wifi_restore() eklendi. Boylece eski AP bilgisi silinip otomatik baglanma kapatiliyor.",
+      "dosya": "medibot/medibot.ino",
+      "durum": "duzeltme uygulandi / test bekliyor"
+    },
+    {
+      "id": 9,
+      "baslik": "Firmware kaynak dosyasi kodlama bozulmasi (mojibake)",
+      "katman": "Gelistirme araci",
+      "belirti": "Turkce karakterler 'SÃ¼rÃ¼m', 'BoÅŸ' seklinde bozuldu.",
+      "kok_neden": "PowerShell Get-Content/Set-Content varsayilan ANSI (cp1254) kodlamasi UTF-8 dosyayi yanlis okuyup yeniden yazdi.",
+      "cozum": "Tum metin UTF-8 olarak okunup, bozulmus baytlar geri cozulerek duzeltildi; dosya UTF-8 (BOM'suz, LF) olarak yazildi.",
+      "dosya": "medibot/medibot.ino",
+      "durum": "cozuldu"
+    }
+  ]
+}

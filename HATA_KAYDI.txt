@@ -1,0 +1,89 @@
+MEDIBOT - HATA KAYDI (2026-12-11)
+=====================================
+Cihaz : ESP32 DevKit (ESP32-D0WD-V3)  MAC: 8c:94:df:91:5d:70
+Telefon: Xiaomi 23053RN02A (fire_global)
+Uygulama: com.yakupakn.medibot
+Firmware: v2.1.20
+
+1) Uygulama crash - JSONObject(null) NullPointerException
+   Katman : Android uygulama
+   Belirti: Baglanti sonrasi uygulama kapaniyor. Logcat: FATAL EXCEPTION main,
+            org.json.JSONObject.<init>, ESPDevice.initSession, ESPDevice.scanNetworks,
+            MediBotProvisioner.scanWifiNetworks.
+   Neden  : Servis kesfi + proto-ver okumasi bitmeden scanNetworks cagriliyordu
+            (sabit 1.5 sn yetersiz), versionInfo null kaliyordu.
+   Cozum  : Sabit bekleme kaldirildi; getVersionInfo() dolana kadar beklendi,
+            null ise cokme yerine hata mesaji donduruldu.
+   Durum  : COZULDU
+
+2) Yanlis BLE servis UUID'si
+   Katman : Android uygulama
+   Belirti: Baglanti kuruluyor gibi ama servis bulunamiyor.
+   Neden  : Uygulama 0000ffff... kullaniyordu; Arduino WiFiProv b4df5a1c... yayinliyor.
+   Cozum  : UUID duzeltildi + iki UUID'yi sirayla deneyen fallback.
+   Durum  : COZULDU
+
+3) BLE "Service not found!"
+   Katman : Android / BLE
+   Belirti: BLETransport: On services discovered / Service not found!
+   Neden  : GATT tablosunda hedef UUID yok; tek UUID denemesi yetersiz.
+   Cozum  : b4df5a1c ve 0000ffff sirali, coklu deneme.
+   Durum  : COZULDU (fallback)
+
+4) BLE GATT status=133 (GATT_ERROR)
+   Katman : Android / BLE
+   Belirti: onConnectionStateChange New state 0, Status 133. Baglanti cogu denemede dusuyor.
+   Neden  : Xiaomi/MediaTek BLE 133; tarama tam durmadan connect; ESP32 ayni radyoyu
+            eski WiFi agina baglanmaya calisirken kullaniyor.
+   Cozum  : Tarama sonrasi 800 ms bekleme, her UUID icin 3 deneme, 1200 ms ara.
+   Durum  : KISMEN COZULDU / IZLENIYOR
+
+5) WiFi aglari listelenmiyor
+   Katman : Android uygulama
+   Belirti: WiFi ag listesi bos; manuel SSID/sifre de basarisiz.
+   Neden  : BLE oturumu acilamadigi icin ESP32'ye scan komutu ulasmiyordu.
+   Cozum  : BLE/crash duzeltmeleri; ayrica ESP32 boot'ta kendi WiFi taramasini yapip
+            aglari seri porta yaziyor.
+   Durum  : BLE duzeltmesine bagli
+
+6) Provisioning baslamiyor ("Already Provisioned")
+   Katman : ESP32 firmware
+   Belirti: Cihaz daha once kuruldugu icin BLE provisioning baslamiyor.
+   Neden  : reset_provisioned=false.
+   Cozum  : initProvision(reset_provisioned=true).
+   Durum  : COZULDU
+
+7) custom-config endpoint handler kaydedilemedi
+   Katman : ESP32 firmware
+   Belirti: "Provisioning manager not initialized" / handler kaydi basarisiz.
+   Neden  : Core 3.x endpoint sirasi ve protocomm handler imzasi (session_id) farkli.
+   Cozum  : initProvision -> endpoint_create -> beginProvision -> endpoint_register.
+   Durum  : COZULDU
+
+8) ESP32 eski WiFi agina (telefon hotspot) otomatik baglaniyor
+   Katman : ESP32 firmware
+   Belirti: hostapd: STA 8c:94:df:91:5d:70 associated / AP-STA-POSSIBLE-PSK-MISMATCH.
+            BLE baglantilari 133 ile dusuyor.
+   Neden  : initProvision icindeki WiFi.STA.begin(false) NVS'deki eski aga baglaniyor;
+            tek 2.4GHz radyo BLE ile paylasiliyor. esp_wifi_restore() WiFi baslamadan
+            once cagrildigi icin etkisizdi.
+   Cozum  : initProvision SONRASI setAutoReconnect(false), persistent(false),
+            disconnect(true,true), esp_wifi_restore().
+   Durum  : DUZELTME UYGULANDI / TEST BEKLIYOR
+
+9) Firmware kaynak kodlama bozulmasi (mojibake)
+   Katman : Gelistirme araci
+   Belirti: "SÃ¼rÃ¼m", "BoÅŸ" gibi bozuk Turkce karakterler.
+   Neden  : PowerShell Get-Content/Set-Content ANSI (cp1254) ile UTF-8 dosyayi bozdu.
+   Cozum  : Bayt seviyesinde geri cozuldu; UTF-8 (BOM'suz, LF) yazildi.
+   Durum  : COZULDU
+
+Test Durumu
+-----------
+[OK] Firmware derleme (esp32 core 3.3.12, huge_app) - %58
+[OK] Android APK derleme (assembleDebug)
+[OK] Firmware yukleme (COM8) - hash dogrulandi
+[OK] Uygulama kurulumu ve acilis (crash yok)
+[OK] BLE cihaz kesfi (PROV_MB-705D91DF948C)
+[OK] Cihazin eski hotspot'a baglanma denemesi durdu
+[BEKLIYOR] Uctan uca BLE provisioning + WiFi listesi (telefon arayuzu manuel test)
