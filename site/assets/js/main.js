@@ -19,19 +19,29 @@ const PARTS = {
 const labelLayer = document.getElementById("labels");
 const labelEls = {};
 
-Object.entries(PARTS).forEach(([id, info]) => {
-  const el = document.createElement("div");
-  el.className = "label";
-  el.dataset.label = id;
-  el.innerHTML = `<span class="label__dot"></span><span class="label__body"><b>${info.text}</b> · ${info.pin}</span>`;
-  labelLayer.appendChild(el);
-  labelEls[id] = el;
-});
+if (labelLayer) {
+  Object.entries(PARTS).forEach(([id, info]) => {
+    const el = document.createElement("div");
+    el.className = "label";
+    el.dataset.label = id;
+    el.innerHTML = `<span class="label__dot"></span><span class="label__body"><b>${info.text}</b> · ${info.pin}</span>`;
+    labelLayer.appendChild(el);
+    labelEls[id] = el;
+  });
+}
 
 /* ---------- 3D sahne ---------- */
 
+// WebGL yoksa (eski cihaz, kapalı donanım hızlandırma) sahne kurulamaz;
+// bu durumda sayfanın geri kalanı (menü, sürüm penceresi, kurulum) çalışmaya devam etmeli.
 const canvas = document.getElementById("scene");
-const sceneApi = createScene(canvas, labelEls);
+let sceneApi = null;
+try {
+  sceneApi = createScene(canvas, labelEls);
+} catch (err) {
+  console.warn("[MediBot] 3D sahne kurulamadı:", err);
+  canvas?.classList.add("is-off");
+}
 
 /* ---------- Kaydırma koreografisi ---------- */
 
@@ -166,7 +176,13 @@ revealTargets.forEach((el) => io.observe(el));
 /* ---------- Nav aktif bölüm ---------- */
 
 const navLinks = Array.from(document.querySelectorAll(".nav__links a"));
-const navMap = navLinks.map((a) => ({ a, el: document.querySelector(a.getAttribute("href")) }));
+// Yalnızca sayfa içi bağlantılar (#bolum) izlenir. "./diagram.html" gibi bir
+// adres querySelector'a verilince SyntaxError atıp bu noktadan sonraki tüm
+// betiği (sürüm penceresi, kurulum demosu, /health) öldürüyordu.
+const navMap = navLinks
+  .filter((a) => (a.getAttribute("href") || "").startsWith("#"))
+  .map((a) => ({ a, el: document.querySelector(a.getAttribute("href")) }))
+  .filter((item) => item.el);
 
 const navIO = new IntersectionObserver((entries) => {
   entries.forEach((e) => {
@@ -321,14 +337,16 @@ if (setupScr.length) {
     demoIO.observe(setupDemo);
   }
 
-  // telefon: yerdeyken ekranı yere bakar, sayfaya gelince kalkar
-  if (setupSection) {
+  // telefon: yerdeyken ekranı yere bakar, bölüm görünür olunca kalkar.
+  // Gözlemlenen eleman #setupDemo: bölümün kendisi viewport'tan çok uzun olduğu için
+  // threshold 0.25 hiç yakalanmıyordu (telefon yatık kalıyordu).
+  if (setupDemo) {
     const riseIO = new IntersectionObserver((entries) => {
       entries.forEach((e) => {
-        setupDemo?.classList.toggle("is-live", e.isIntersecting && e.intersectionRatio > 0.25);
+        setupDemo.classList.toggle("is-live", e.isIntersecting && e.intersectionRatio > 0.18);
       });
-    }, { threshold: [0, 0.25, 0.5] });
-    riseIO.observe(setupSection);
+    }, { threshold: [0, 0.12, 0.18, 0.4, 0.7] });
+    riseIO.observe(setupDemo);
   }
 
   document.addEventListener("visibilitychange", () => {
@@ -354,22 +372,23 @@ const commitList = document.getElementById("commitList");
 const commitCount = document.getElementById("commitCount");
 
 const COMMITS = [
-  ["5160711", "site: gerçek uygulama ekranları, 42 hata kaydı, üretim künyesi", "12 Ara"],
-  ["5c4ac5d", "site: etiketler yalnızca hover/focus ile görünsün, kadraj rötuşları", "12 Ara"],
-  ["6dba8a5", "site: bölüm kadrajları ve ışık dengesi iyileştirildi", "12 Ara"],
-  ["38cfb20", "sunucu adresi güncel LAN IP'ye alındı (192.168.1.103)", "12 Ara"],
+  ["e2c9c16", "android: proje medimob/ klasörüne taşındı, kurulum uygulaması main'e birleşti", "12 Ara"],
+  ["7a43578", "site: sistem akışı şeması (diagram.html) + menüden bağlantı", "12 Ara"],
+  ["359f137", "site: seçim fare bırakınca kapanıyor; haplarda yer çekimi; hata #43", "12 Ara"],
+  ["dc1aed4", "panel: canlı akış, komutlar, Telegram durumu, dinamik sunucu adresi", "12 Ara"],
+  ["b0c053f", "site: /health + CORS, canlı doğrulama şeridi, mobil düzeltmeler", "12 Ara"],
+  ["5160711", "site: gerçek uygulama ekranları, hata kayıtları, üretim künyesi", "12 Ara"],
+  ["5c4ac5d", "site: etiketler yalnızca hover/focus ile, kadraj rötuşları", "12 Ara"],
+  ["6dba8a5", "site: bölüm kadrajları ve ışık dengesi", "12 Ara"],
+  ["38cfb20", "sunucu adresi güncel LAN IP'ye alındı", "12 Ara"],
   ["6bef7b4", "site: 3D tanıtım sitesi (Three.js sahne, scroll koreografisi)", "12 Ara"],
-  ["f72a1c0", "doküman: hata kaydı ve ikon", "11 Ara"],
   ["50ba234", "app: yanlış şifre tespiti, Bluetooth kapalı ekranı, Wi-Fi taraması", "11 Ara"],
   ["dcb2a77", "firmware: PoP doğrulaması ve yanlış şifre sonrası kurulum modu", "11 Ara"],
   ["56a223c", "firmware: BLE provisioning, PoP desteği, alarm önceliği", "11 Ara"],
-  ["e62ee8c", "Android boş proje şablonu", "11 Ara"],
-  ["2f5f83b", "v2.1.17", "11 Ara"],
   ["5f66774", "feat: v2.1.17 HTTP sunucu mimarisi ve mesaj kuyruğu", "11 Ara"],
   ["7bb201a", "sunucu eklendi", "11 Ara"],
   ["39c6099", "feat: secrets.example.h eklendi", "10 Ara"],
   ["668e821", "feat: unutma hatırlatıcısı, 1.5.38 güncellemesi", "07 Ara"],
-  ["178e95d", "feat: yorum satırları güncellendi", "07 Ara"],
   ["0a4aaf3", "feat: ilk donanım denemeleri", "07 Ara"],
   ["c635298", "first commit", "04 Ara"],
 ];
@@ -383,18 +402,33 @@ if (commitList && gitBtn && gitPanel) {
   let open = false;
   const setOpen = (v) => {
     open = v;
+    gitPanel.classList.toggle("is-open", v);
     gitPanel.hidden = !v;
     gitBtn.setAttribute("aria-expanded", String(v));
-    if (v) gitClose?.focus({ preventScroll: true });
+    if (v) {
+      // panel viewport dışına taşınmışsa geri getir (sürükleme sonrası ekran küçülürse)
+      const r = gitPanel.getBoundingClientRect();
+      if (r.right > window.innerWidth - 6 || r.left < 6) {
+        gitPanel.style.left = "auto";
+        gitPanel.style.right = "22px";
+      }
+      gitClose?.focus({ preventScroll: true });
+    }
   };
 
-  gitBtn.addEventListener("click", () => setOpen(!open));
+  gitBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    setOpen(!open);
+  });
   gitClose?.addEventListener("click", () => {
     setOpen(false);
     gitBtn.focus({ preventScroll: true });
   });
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && open) setOpen(false);
+    if (e.key === "Escape" && open) {
+      setOpen(false);
+      gitBtn.focus({ preventScroll: true });
+    }
   });
   document.addEventListener("pointerdown", (e) => {
     if (!open) return;
