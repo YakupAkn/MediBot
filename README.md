@@ -4,9 +4,9 @@ MediBot; ESP32 (Deneyap Kart 1A v2 & ESP32 DevKit) tabanlı akıllı ilaç hatı
 
 ---
 
-## 📱 Android Kurulum Uygulaması (`android/` & `app/`)
+## 📱 Android Kurulum Uygulaması (`medimob/`)
 
-Android uygulaması Jetpack Compose ve `espressif/esp-idf-provisioning-android` kütüphanesi ile geliştirilmiş, **sadece kurulum** (provisioning) yapan modern Türkçe arayüzlü bir uygulamadır.
+Android uygulaması Jetpack Compose ve `espressif/esp-idf-provisioning-android` kütüphanesi ile geliştirilmiş, **sadece kurulum** (provisioning) yapan modern Türkçe arayüzlü bir uygulamadır. Android projesinin tamamı `medimob/` klasöründedir.
 
 ### Özellikler & Akış:
 1. **İzinler**: BLE Scan, BLE Connect ve Konum izinlerini talep eder.
@@ -23,9 +23,10 @@ Android uygulaması Jetpack Compose ve `espressif/esp-idf-provisioning-android` 
 
 ### APK Derleme:
 ```bash
+cd medimob
 ./gradlew app:assembleDebug
 ```
-Derlenen APK dosyası `app/build/outputs/apk/debug/app-debug.apk` konumunda oluşturulur.
+Derlenen APK dosyası `medimob/app/build/outputs/apk/debug/app-debug.apk` konumunda oluşturulur.
 
 ---
 
@@ -83,5 +84,5 @@ Telegram botu ile ESP32 cihazlar arasındaki köprü. Veritabanı (SQLite) bu bi
 ---
 
 ## 📝 Açıklama & Beyan
-- **Derleme**: Android APK (`./gradlew app:assembleDebug`) bağımlılıkları ve kod yapısı tamamen sorunsuz derlenmiştir.
+- **Derleme**: Android APK (`cd medimob && ./gradlew app:assembleDebug`) bağımlılıkları ve kod yapısı tamamen sorunsuz derlenmiştir.
 - **Fiziksel Cihaz Testi**: Donanım ve Bluetooth bağlantıları simülasyon/kod analizi ile hazırlanmış olup gerçek donanım kartları üzerinde manuel test listesine göre denenmesi önerilir.

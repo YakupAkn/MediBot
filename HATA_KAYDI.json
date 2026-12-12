@@ -14,7 +14,7 @@
       "belirti": "Baglanti sonrasi uygulama aninda kapaniyor. Logcat: FATAL EXCEPTION main, java.lang.NullPointerException, org.json.JSONObject.<init>, com.espressif.provisioning.ESPDevice.initSession, ESPDevice.scanNetworks, MediBotProvisioner.scanWifiNetworks",
       "kok_neden": "BLE servis kesfi ve proto-ver okumasi tamamlanmadan scanNetworks() cagriliyordu. Sabit 1.5 sn bekleme yetersizdi; versionInfo null kaldigi icin JSONObject(null) patliyordu.",
       "cozum": "Sabit delay(1500) kaldirildi. getVersionInfo() dolana kadar (max sure) beklendi; null ise cokme yerine anlasilir hata donduruldu.",
-      "dosya": "app/src/main/java/com/yakupakn/medibot/provisioning/MediBotProvisioner.kt",
+      "dosya": "medimob/app/src/main/java/com/yakupakn/medibot/provisioning/MediBotProvisioner.kt",
       "durum": "cozuldu"
     },
     {
@@ -24,7 +24,7 @@
       "belirti": "Baglanti kuruluyor gibi gorunuyor ama servis bulunamiyor; provisioning baslamiyor.",
       "kok_neden": "Uygulama 0000ffff-0000-1000-8000-00805f9b34fb kullaniyordu. Arduino ESP32 WiFiProv ise b4df5a1c-3f6b-f4bf-ea4a-820304901a02 servisini yayinliyor.",
       "cozum": "UUID b4df5a1c-3f6b-f4bf-ea4a-820304901a02 yapildi; ayrica iki UUID'yi sirayla deneyen fallback eklendi.",
-      "dosya": "app/src/main/java/com/yakupakn/medibot/provisioning/MediBotProvisioner.kt",
+      "dosya": "medimob/app/src/main/java/com/yakupakn/medibot/provisioning/MediBotProvisioner.kt",
       "durum": "cozuldu"
     },
     {
@@ -34,7 +34,7 @@
       "belirti": "Logcat: Espressif::BLETransport: On services discovered / Service not found!",
       "kok_neden": "GATT servis tablosunda hedef UUID yok. Firmware surumune gore servis UUID'si degisebiliyor; tek UUID denemesi yetersiz.",
       "cozum": "b4df5a1c ve 0000ffff UUID'leri sirayla, her biri birden fazla denemeyle aranacak sekilde fallback eklendi.",
-      "dosya": "app/src/main/java/com/yakupakn/medibot/provisioning/MediBotProvisioner.kt",
+      "dosya": "medimob/app/src/main/java/com/yakupakn/medibot/provisioning/MediBotProvisioner.kt",
       "durum": "cozuldu (fallback)"
     },
     {
@@ -44,7 +44,7 @@
       "belirti": "Logcat: BluetoothGatt onClientConnectionState() status=133, Espressif::BLETransport onConnectionStateChange New state 0 Status 133. Baglanti cogu denemede dusuyor.",
       "kok_neden": "Xiaomi/MediaTek cihazlarda BLE 133 hatasi; ayrica tarama tam durmadan connect denenmesi ve ESP32'nin ayni radyoyu eski WiFi agina baglanmaya calisirken kullanmasi.",
       "cozum": "Tarama durduktan sonra 800 ms bekleme; her UUID icin 3 deneme ve denemeler arasi 1200 ms bekleme eklendi.",
-      "dosya": "app/src/main/java/com/yakupakn/medibot/provisioning/MediBotProvisioner.kt",
+      "dosya": "medimob/app/src/main/java/com/yakupakn/medibot/provisioning/MediBotProvisioner.kt",
       "durum": "kismen cozuldu / izleniyor"
     },
     {
@@ -54,7 +54,7 @@
       "belirti": "Baglanti sonrasi WiFi ag listesi bos geliyor; manuel SSID/sifre denemesi de basarisiz.",
       "kok_neden": "BLE oturumu acilamadigi icin scanNetworks cagrisi cihaza ulasmiyordu (crash ve 133 hatalarinin sonucu).",
       "cozum": "BLE baglanti/crash duzeltmeleri sonrasi WiFi tarama akisi yeniden calisir hale getirildi.",
-      "dosya": "app/src/main/java/com/yakupakn/medibot/provisioning/MediBotProvisioner.kt",
+      "dosya": "medimob/app/src/main/java/com/yakupakn/medibot/provisioning/MediBotProvisioner.kt",
       "durum": "BLE duzeltmelerine bagli"
     },
     {
@@ -104,7 +104,7 @@
       "belirti": "BLE yaniti OK donuyor, uygulama 'Kurulum basarili' gosteriyor; ama cihaz aga baglanmamis, Telegram'a dusmuyor.",
       "kok_neden": "Basari olcutu yalnizca BLE yanitiydi. Sifre yanlis olsa bile provisioning oturumu kapanabildigi icin yaniltici sonuc uretiyordu.",
       "cozum": "Kurulum sonrasi /device_status 25 sn boyunca poll ediliyor; online olmazsa hata ekrani gosteriliyor.",
-      "dosya": "app/src/main/java/com/yakupakn/medibot/provisioning/MediBotProvisioner.kt",
+      "dosya": "medimob/app/src/main/java/com/yakupakn/medibot/provisioning/MediBotProvisioner.kt",
       "durum": "cozuldu"
     },
     {
@@ -124,7 +124,7 @@
       "belirti": "Ekran kapaninca veya uygulama arka plana gecince provisioning yarida kaliyor.",
       "kok_neden": "Activity lifecycle ile GATT baglantisi sonlandiriliyordu; ekran uykuya girince islem kesiliyordu.",
       "cozum": "Kurulum boyunca keepScreenOn + baglanti durumu izleyici eklendi; kopmada otomatik yeniden baglanma.",
-      "dosya": "app/src/main/java/com/yakupakn/medibot/provisioning/MediBotProvisioner.kt",
+      "dosya": "medimob/app/src/main/java/com/yakupakn/medibot/provisioning/MediBotProvisioner.kt",
       "durum": "cozuldu"
     },
     {
@@ -134,7 +134,7 @@
       "belirti": "Cihaz bulunuyor, PoP giriliyor, ancak 'Wi-Fi agi bulunamadi' ekrani geliyor.",
       "kok_neden": "scanNetworks cagrisi servis kesfi tamamlanmadan ve izinler verilmeden yapiliyordu; arama sonucu bos kaliyordu.",
       "cozum": "Izin kontrolu + servis hazir olana kadar bekleme + 2 kez yeniden tarama eklendi.",
-      "dosya": "app/src/main/java/com/yakupakn/medibot/provisioning/MediBotProvisioner.kt",
+      "dosya": "medimob/app/src/main/java/com/yakupakn/medibot/provisioning/MediBotProvisioner.kt",
       "durum": "cozuldu"
     },
     {
@@ -164,7 +164,7 @@
       "belirti": "Kullanici 'Cihaz bulunamadi' saniyor; aslinda Bluetooth kapali.",
       "kok_neden": "Tarama oncesi adaptor durumu kontrol edilmiyordu.",
       "cozum": "BluetoothOffScreen eklendi; adaptor durumu canli dinleniyor, acilinca otomatik tarama.",
-      "dosya": "app/src/main/java/com/yakupakn/medibot/ui/screens/BluetoothOffScreen.kt",
+      "dosya": "medimob/app/src/main/java/com/yakupakn/medibot/ui/screens/BluetoothOffScreen.kt",
       "durum": "cozuldu"
     },
     {
@@ -174,7 +174,7 @@
       "belirti": "Cihaz kaydolamiyor, /register zaman asimina dusuyor.",
       "kok_neden": "Kablosuz adaptor IP'si 192.168.1.169 -> 192.168.1.103 olarak degismis; app varsayilani ve secrets.h eski adresi tutuyordu.",
       "cozum": "Varsayilan serverUrl ve firmware SERVER_URL guncellendi; adres artik tek yerden yonetiliyor.",
-      "dosya": "app/src/main/java/com/yakupakn/medibot/ui/ProvisioningViewModel.kt",
+      "dosya": "medimob/app/src/main/java/com/yakupakn/medibot/ui/ProvisioningViewModel.kt",
       "durum": "cozuldu"
     },
     {
@@ -184,7 +184,7 @@
       "belirti": "Wi-Fi sifresi uzun oldugunda provisioning yarida kesiliyor, cihaz baglanmiyor.",
       "kok_neden": "Varsayilan MTU 23 iken 100+ baytlik JSON tek yazimda gonderiliyordu.",
       "cozum": "MTU 517 talep edildi; desteklenmezse parcali yazim uygulaniyor.",
-      "dosya": "app/src/main/java/com/yakupakn/medibot/provisioning/MediBotProvisioner.kt",
+      "dosya": "medimob/app/src/main/java/com/yakupakn/medibot/provisioning/MediBotProvisioner.kt",
       "durum": "cozuldu"
     },
     {
@@ -194,7 +194,7 @@
       "belirti": "Izin ekrani geciliyor ama tarama baslamiyor; logcat'te SecurityException.",
       "kok_neden": "BLUETOOTH_SCAN icin neverForLocation bayragi ve connect izni eksikti.",
       "cozum": "BLUETOOTH_SCAN + BLUETOOTH_CONNECT + fine location izinleri tek akista istendi.",
-      "dosya": "app/src/main/java/com/yakupakn/medibot/ui/screens/PermissionsScreen.kt",
+      "dosya": "medimob/app/src/main/java/com/yakupakn/medibot/ui/screens/PermissionsScreen.kt",
       "durum": "cozuldu"
     },
     {
@@ -204,7 +204,7 @@
       "belirti": "Dogru PoP girilse bile cihaz 'proof invalid' donuyor.",
       "kok_neden": "Proof of possession base64 kodlamasi ve username alani protokole uymuyordu.",
       "cozum": "Espressif provisioning kutuphanesinin kendi PoP akisina gecildi.",
-      "dosya": "app/src/main/java/com/yakupakn/medibot/provisioning/MediBotProvisioner.kt",
+      "dosya": "medimob/app/src/main/java/com/yakupakn/medibot/provisioning/MediBotProvisioner.kt",
       "durum": "cozuldu"
     },
     {
@@ -214,7 +214,7 @@
       "belirti": "Baglanti denemelerinin bir kismi status=133 ile dusuyor.",
       "kok_neden": "Tarama surerken baglanti aciliyor; Android GATT katmani kararsiz kaliyor.",
       "cozum": "Baglanti oncesi tarama durduruluyor, 300 ms bekleme ve 3 deneme eklendi.",
-      "dosya": "app/src/main/java/com/yakupakn/medibot/provisioning/MediBotProvisioner.kt",
+      "dosya": "medimob/app/src/main/java/com/yakupakn/medibot/provisioning/MediBotProvisioner.kt",
       "durum": "kismen cozuldu / izleniyor"
     },
     {
