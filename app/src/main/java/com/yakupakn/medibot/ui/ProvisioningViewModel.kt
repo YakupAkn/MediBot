@@ -40,7 +40,7 @@ class ProvisioningViewModel(application: Application) : AndroidViewModel(applica
     var selectedWifiPass: String = ""
         private set
 
-    var serverUrl: String = "http://192.168.1.103:8000"
+    var serverUrl: String = "http://10.185.37.210:8000"
         private set
 
     var regKey: String = ""

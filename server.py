@@ -16,11 +16,13 @@ import socket
 import sqlite3
 import threading
 import time
+from collections import deque
 from typing import Optional
 
 import requests
 import uvicorn
 from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi.responses import HTMLResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
@@ -85,6 +87,26 @@ CREATE INDEX IF NOT EXISTS ix_events ON events(device_id, zaman);
 
 # ----------------------------------------------------------------- yardimcilar
 START_TS = time.time()
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+# Paneldaki canlı akış için son olaylar (bellekte, sunucu kapanınca sıfırlanır)
+ACTIVITY = deque(maxlen=200)
+ACTIVITY_LOCK = threading.Lock()
+TG_STATE = {"ok": None, "last_ok": 0, "error": ""}
+
+
+def activity(kind, text, who="", device="", level="info"):
+    """Panele kısa bir olay ekle. Gizli bilgi / anahtar yazılmaz."""
+    with ACTIVITY_LOCK:
+        ACTIVITY.append({
+            "ts": int(time.time()),
+            "kind": str(kind)[:16],
+            "text": str(text)[:240],
+            "who": str(who)[:60],
+            "device": str(device)[:40],
+            "level": str(level)[:10],
+        })
+
 
 
 def sha(s: str) -> str:
@@ -249,13 +271,16 @@ class Bot:
             if chat.get("type") != "private":
                 return
             self.tg.answer_cb(cb["id"])
-            self.handle_text(chat["id"], (cb.get("from") or {}).get("first_name", ""),
-                             cb.get("data") or "")
+            name = (cb.get("from") or {}).get("first_name", "")
+            activity("telegram", cb.get("data") or "", who=name)
+            self.handle_text(chat["id"], name, cb.get("data") or "")
             return
         m = upd.get("message")
         if not m or (m.get("chat") or {}).get("type") != "private" or not m.get("text"):
             return
-        self.handle_text(m["chat"]["id"], (m.get("from") or {}).get("first_name", ""), m["text"])
+        name = (m.get("from") or {}).get("first_name", "")
+        activity("telegram", m["text"], who=name)
+        self.handle_text(m["chat"]["id"], name, m["text"])
 
     def handle_text(self, chat, name, text):
         self.db.touch_user(chat, name, "admin" if self.is_admin(chat) else "kullanici")
@@ -468,13 +493,17 @@ def poll_loop(tg, bot, stop):
         log.exception("başlangıç getUpdates")
     while not stop.is_set():
         try:
-            for upd in tg.updates(offset):
+            updates = tg.updates(offset)
+            TG_STATE.update(ok=True, last_ok=int(time.time()), error="")
+            for upd in updates:
                 offset = upd["update_id"] + 1
                 try:
                     bot.handle_update(upd)
                 except Exception:
                     log.exception("güncelleme işlenemedi")
-        except Exception:
+                    activity("error", "Telegram mesajı işlenemedi", level="error")
+        except Exception as e:
+            TG_STATE.update(ok=False, error=str(e)[:120])
             log.exception("getUpdates")
             time.sleep(3)
 
@@ -518,6 +547,7 @@ def create_app(cfg, db, tg):
         else:
             db.q("INSERT INTO devices(device_id, anahtar_hash, eslestirme_kodu, olusturma) "
                  "VALUES(?,?,?,?)", (body.device_id, sha(secret), code, int(time.time())))
+        activity("register", f"{body.device_id} kayıt oldu", device=body.device_id)
         return {"secret": secret, "code": code, "paired": False}
 
     # Tanıtım sitesi (8080) /health ve /device_status'u okuyabilsin.
@@ -545,8 +575,73 @@ def create_app(cfg, db, tg):
             "devices": count("SELECT COUNT(*) FROM devices"),
             "online": count("SELECT COUNT(*) FROM devices WHERE son_gorulme > ?",
                             (int(time.time()) - 30,)),
-            "queued": count("SELECT COUNT(*) FROM queue"),
+            "queued": count("SELECT COUNT(*) FROM queue WHERE tamam=0"),
+            "telegram": {
+                "ok": TG_STATE["ok"],
+                "last_ok": TG_STATE["last_ok"],
+                "error": TG_STATE["error"],
+            },
         }
+
+    @app.get("/devices")
+    def devices():
+        """Panele cihaz listesi. Gizli anahtar paylaşılmaz."""
+        rows = db.all(
+            "SELECT device_id, surum, son_gorulme, sahip_chat_id FROM devices "
+            "ORDER BY COALESCE(son_gorulme, 0) DESC")
+        now = int(time.time())
+        out = []
+        for r in rows:
+            seen = r["son_gorulme"] or 0
+            out.append({
+                "id": r["device_id"],
+                "fw": r["surum"],
+                "last_seen": seen,
+                "online": (now - seen) < 30 if seen else False,
+                "paired": r["sahip_chat_id"] is not None,
+            })
+        return {"devices": out}
+
+    @app.get("/logs")
+    def logs(limit: int = 60):
+        """Paneldaki canlı akış: son Telegram / cihaz olayları."""
+        limit = max(1, min(int(limit), 120))
+        with ACTIVITY_LOCK:
+            items = list(ACTIVITY)
+        return {"logs": items[-limit:][::-1]}
+
+    @app.get("/commands")
+    def commands(limit: int = 8):
+        """Son komutlar ve durumları."""
+        limit = max(1, min(int(limit), 30))
+        rows = db.all(
+            "SELECT q.id, q.device_id, q.komut, q.zaman, q.tamam, u.ad "
+            "FROM queue q LEFT JOIN users u ON u.chat_id=q.chat_id "
+            "ORDER BY q.id DESC LIMIT ?", (limit,))
+        adlar = {0: "bekliyor", 1: "iletildi", 2: "süresi geçti"}
+        out = []
+        for r in rows:
+            out.append({
+                "id": r["id"],
+                "device": r["device_id"],
+                "text": r["komut"],
+                "at": r["zaman"],
+                "status": adlar.get(r["tamam"], "?"),
+                "who": r["ad"] or "",
+            })
+        return {"commands": out}
+
+    @app.get("/", response_class=HTMLResponse)
+    def dashboard():
+        """Basit sunucu paneli: durum, cihazlar ve kurulum adımları."""
+        path = os.path.join(BASE_DIR, "dashboard.html")
+        try:
+            with open(path, encoding="utf-8") as f:
+                return HTMLResponse(f.read())
+        except OSError:
+            return HTMLResponse(
+                "<h1>MediBot</h1><p>dashboard.html bulunamadı.</p>",
+                status_code=500)
 
     @app.get("/device_status")
     def device_status(device_id: str = "", x_reg_key: str = Header(default="")):
@@ -591,9 +686,13 @@ def create_app(cfg, db, tg):
         if owner is None:
             raise HTTPException(409, "cihaz bağlı değil")
         if body.event and body.event.get("tur"):
+            tur = str(body.event["tur"])[:20]
+            etiket = str(body.event.get("etiket") or "")[:20]
             db.q("INSERT INTO events(device_id, tur, etiket, zaman) VALUES(?,?,?,?)",
-                 (dev["device_id"], str(body.event["tur"])[:20],
-                  str(body.event.get("etiket") or "")[:20], int(time.time())))
+                 (dev["device_id"], tur, etiket, int(time.time())))
+            activity("event", f"{tur} · {etiket}".strip(" ·"), device=dev["device_id"])
+        if body.text:
+            activity("device", body.text, device=dev["device_id"])
         mid = None
         if body.text:
             if body.edit_message_id:

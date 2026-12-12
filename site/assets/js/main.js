@@ -414,6 +414,9 @@ if (commitList && gitBtn && gitPanel) {
 
 /* ---------- Sunucu canlılığı (/health) ---------- */
 
+const srvAddr = document.getElementById("srvAddr");
+if (srvAddr) srvAddr.textContent = `${location.hostname}:8000`;
+
 const srvLive = document.getElementById("srvLive");
 if (srvLive) {
   const em = srvLive.querySelector("em");
@@ -427,7 +430,8 @@ if (srvLive) {
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), 4000);
     try {
-      const r = await fetch("http://192.168.1.103:8000/health", { signal: ctrl.signal });
+      const api = `${location.protocol}//${location.hostname}:8000`;
+      const r = await fetch(`${api}/health`, { signal: ctrl.signal });
       if (!r.ok) throw new Error(String(r.status));
       const d = await r.json();
       setState(true, `ayakta · ${d.devices ?? "?"} cihaz · ${d.online ?? 0} online`);
