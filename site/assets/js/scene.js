@@ -56,12 +56,10 @@ function canvasTex(w, h, draw, { srgb = true } = {}) {
 }
 
 function metal(color, rough = 0.32, metalness = 0.92) {
-  return new THREE.MeshPhysicalMaterial({
+  return new THREE.MeshStandardMaterial({
     color,
     roughness: rough,
     metalness,
-    clearcoat: 0.8,
-    clearcoatRoughness: 0.22,
     envMapIntensity: 0.9,
   });
 }
@@ -267,10 +265,32 @@ export function createScene(canvas, labelEls = {}) {
   const isNarrow = () => window.innerWidth < 900;
   const smallDevice = isNarrow() || (navigator.deviceMemory && navigator.deviceMemory < 4);
 
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, smallDevice ? 1.6 : 2));
+  // GPU sınıfı: entegre grafik (Intel UHD, SwiftShader) tam bloom + gölge +
+  // ağır materyal üçlüsünü kaldıramıyor; bu ayarları baştan kısıyoruz.
+  let gpuTier = "high";
+  try {
+    const gl = renderer.getContext();
+    const ext = gl.getExtension("WEBGL_debug_renderer_info");
+    const gpu = String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : "").toLowerCase();
+    if (/swiftshader|llvmpipe|software/.test(gpu)) gpuTier = "low";
+    else if (/intel.*(hd|uhd)|mali-|adreno [1-5]|powervr/.test(gpu)) gpuTier = "mid";
+    if (navigator.deviceMemory && navigator.deviceMemory <= 4) gpuTier = "mid";
+  } catch { /* yok say */ }
+
+  // Kalite bütçesi: pahalı ayarları cihaz gücüne göre seç.
+  // 2x DPR + soft gölge + tam çözünürlük bloom birlikte dizüstü GPU'sunda bile
+  // kare düşürüyordu; bu yüzden ölçülü başlayıp gerektiğinde aşağı iniyoruz.
+  const quality = {
+    dpr: Math.min(window.devicePixelRatio || 1, gpuTier === "low" ? 1 : gpuTier === "mid" ? 1.25 : 1.5),
+    shadows: gpuTier !== "low" && !smallDevice,
+    bloom: gpuTier === "high" && !smallDevice,
+    shadowSize: gpuTier === "mid" ? 512 : 1024,
+  };
+
+  renderer.setPixelRatio(quality.dpr);
   renderer.setClearColor(0x000000, 0);
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.enabled = quality.shadows;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.02;
 
@@ -288,8 +308,8 @@ export function createScene(canvas, labelEls = {}) {
 
   const key = new THREE.DirectionalLight(0xffffff, 2.5);
   key.position.set(4.2, 6.5, 5.2);
-  key.castShadow = true;
-  key.shadow.mapSize.set(smallDevice ? 1024 : 2048, smallDevice ? 1024 : 2048);
+  key.castShadow = quality.shadows;
+  key.shadow.mapSize.set(quality.shadowSize, quality.shadowSize);
   key.shadow.camera.near = 1;
   key.shadow.camera.far = 22;
   key.shadow.camera.left = -5;
@@ -474,8 +494,8 @@ export function createScene(canvas, labelEls = {}) {
   door.add(doorInner);
 
   // LCD penceresi çerçevesi
-  const bezelMat = new THREE.MeshPhysicalMaterial({
-    color: 0x0a0e11, roughness: 0.35, metalness: 0.7, clearcoat: 1, clearcoatRoughness: 0.1,
+  const bezelMat = new THREE.MeshStandardMaterial({
+    color: 0x0a0e11, roughness: 0.35, metalness: 0.7,
   });
   const bzOuterW = LCD.w + 0.18, bzOuterH = LCD.h + 0.18, bzBar = 0.09;
   const bezelY = 0.2;
@@ -494,16 +514,13 @@ export function createScene(canvas, labelEls = {}) {
 
   // LCD cam
   const lcdTex = makeLcdTexture();
-  const lcdMat = new THREE.MeshPhysicalMaterial({
+  const lcdMat = new THREE.MeshStandardMaterial({
     color: 0x0b1a17,
     roughness: 0.14,
     metalness: 0.0,
-    transmission: 0.0,
     emissive: 0xffffff,
     emissiveMap: lcdTex,
     emissiveIntensity: 1.18,
-    clearcoat: 1,
-    clearcoatRoughness: 0.06,
     envMapIntensity: 0.5,
   });
   const lcd = new THREE.Mesh(new THREE.PlaneGeometry(LCD.w, LCD.h), lcdMat);
@@ -714,8 +731,8 @@ export function createScene(canvas, labelEls = {}) {
   }));
   ldrBase.position.y = 0.01;
   ldrG.add(ldrBase);
-  const ldrDomeMat = new THREE.MeshPhysicalMaterial({
-    color: 0xff8f5a, roughness: 0.08, metalness: 0, transmission: 0.85, thickness: 0.05,
+  const ldrDomeMat = new THREE.MeshStandardMaterial({
+    color: 0xff8f5a, roughness: 0.08, metalness: 0,
     emissive: 0xff7a3a, emissiveIntensity: 0.25, transparent: true, opacity: 0.95,
   });
   const ldrDome = new THREE.Mesh(new THREE.SphereGeometry(0.055, 20, 14, 0, Math.PI * 2, 0, Math.PI / 2), ldrDomeMat);
@@ -792,8 +809,8 @@ export function createScene(canvas, labelEls = {}) {
   tray.scale.setScalar(0.88);
   inside.add(tray);
 
-  const trayMat = new THREE.MeshPhysicalMaterial({
-    color: 0x93a4aa, roughness: 0.62, metalness: 0.05, clearcoat: 0.25, clearcoatRoughness: 0.5,
+  const trayMat = new THREE.MeshStandardMaterial({
+    color: 0x93a4aa, roughness: 0.62, metalness: 0.05,
   });
   const trayBase = new THREE.Mesh(rounded(2.02, 0.04, 0.82, 0.02, 2), trayMat);
   trayBase.castShadow = true;
@@ -815,9 +832,9 @@ export function createScene(canvas, labelEls = {}) {
 
   // haplar
   const pillMats = [
-    new THREE.MeshPhysicalMaterial({ color: 0xe8ddc8, roughness: 0.55, clearcoat: 0.5 }),
-    new THREE.MeshPhysicalMaterial({ color: 0xd9aab2, roughness: 0.55, clearcoat: 0.5 }),
-    new THREE.MeshPhysicalMaterial({ color: 0xa9bedd, roughness: 0.55, clearcoat: 0.5 }),
+    new THREE.MeshStandardMaterial({ color: 0xe8ddc8, roughness: 0.55 }),
+    new THREE.MeshStandardMaterial({ color: 0xd9aab2, roughness: 0.55 }),
+    new THREE.MeshStandardMaterial({ color: 0xa9bedd, roughness: 0.55 }),
   ];
   for (let c = 0; c < 4; c++) {
     const cx = -0.75 + c * 0.5;
@@ -853,14 +870,6 @@ export function createScene(canvas, labelEls = {}) {
   innerLight.position.set(0.0, 0.42, 0.75);
   rig.add(innerLight);
 
-  const innerLightWarm = new THREE.PointLight(0xffe3c4, 0, 5.0, 1.6);
-  innerLightWarm.position.set(-0.9, 0.15, 0.7);
-  rig.add(innerLightWarm);
-
-  const innerLightFront = new THREE.PointLight(0xcfeaff, 0, 3.6, 1.4);
-  innerLightFront.position.set(0.75, -0.55, 0.55);
-  rig.add(innerLightFront);
-
   // tepeden içeri vuran ana dolgu
   const innerSpot = new THREE.SpotLight(0xeaf7ff, 0, 7.5, Math.PI * 0.42, 0.55, 1.2);
   innerSpot.position.set(0.2, 1.9, 1.9);
@@ -880,12 +889,10 @@ export function createScene(canvas, labelEls = {}) {
   phoneBody.castShadow = true;
   phone.add(phoneBody);
 
-  const phoneScreenMat = new THREE.MeshPhysicalMaterial({
+  const phoneScreenMat = new THREE.MeshStandardMaterial({
     color: 0x05090b,
     roughness: 0.1,
     metalness: 0.0,
-    clearcoat: 1,
-    clearcoatRoughness: 0.05,
     emissive: 0xffffff,
     emissiveMap: makePhoneTexture(),
     emissiveIntensity: 0.92,
@@ -927,14 +934,28 @@ export function createScene(canvas, labelEls = {}) {
 
   let composer = null;
   let bloom = null;
-  const usePost = !smallDevice;
-  if (usePost) {
+  // Bloom yalnızca belirgin emissive yüzeylerde (LCD, LED, şerit) kalsın.
+  // Yarım çözünürlükte çalıştırıp yukarı ölçekliyoruz: görüntü aynı, maliyet 1/4.
+  function buildComposer() {
+    if (composer || !quality.bloom) return;
     composer = new EffectComposer(renderer);
     composer.addPass(new RenderPass(scene, camera));
-    bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.42, 0.7, 0.86);
+    bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.46, 0.72, 0.9);
     composer.addPass(bloom);
     composer.addPass(new OutputPass());
+    syncComposerSize();
   }
+
+  // Sahne tam çözünürlük, bloom yarım çözünürlük: aynı görünüm, ~4x ucuz.
+  function syncComposerSize() {
+    if (!composer) return;
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const pr = renderer.getPixelRatio();
+    composer.setSize(w, h);
+    if (bloom) bloom.setSize(Math.floor(w * pr * 0.5), Math.floor(h * pr * 0.5));
+  }
+  buildComposer();
 
   /* ---------- Zaman çizelgesi ---------- */
 
@@ -944,7 +965,7 @@ export function createScene(canvas, labelEls = {}) {
     // yaw: kamera yatay açısı · pitch: yükseklik · dist: uzaklık
     // cx/cy: kutunun ekrandaki yeri (NDC) · rot: kutunun kendi dönüşü
     { // 0 · hero — metin solda, kutu sağda
-      yaw: 0.54, pitch: 0.10, dist: 9.6, cx: 0.40, cy: 0.02, lift: 0,
+      yaw: 0.54, pitch: 0.10, dist: 9.0, cx: 0.40, cy: 0.02, lift: 0,
       rotY: -0.30, door: 0, phone: 0, glow: 0.42, mdist: 1.26, mcy: 0.40, show: 1,
     },
     { // 1 · features — kartlar altta, kutu sağ üstte ve sönük
@@ -955,9 +976,9 @@ export function createScene(canvas, labelEls = {}) {
       yaw: 0.24, pitch: 0.36, dist: 8.6, cx: -0.34, cy: -0.02, lift: 0,
       rotY: 0.18, door: 1, phone: 0, glow: 0.5, mdist: 1.38, mcy: 0.54, show: 1,
     },
-    { // 3 · setup — metin solda, kutu + telefon sağda
+    { // 3 · setup — gerçek uygulama ekranı sağda; 3D sahne sadece ambiyans
       yaw: 0.44, pitch: 0.10, dist: 10.4, cx: 0.10, cy: 0.0, lift: 0,
-      rotY: -0.26, door: 0.04, phone: 1, glow: 0.44, mdist: 1.36, mcy: 0.52, show: 1,
+      rotY: -0.26, door: 0.04, phone: 0, glow: 0.36, mdist: 1.36, mcy: 0.52, show: 0,
     },
     { // 4 · errors — grafikler ortada, kutu sol altta sönük
       yaw: 0.82, pitch: 0.14, dist: 12.5, cx: -0.56, cy: -0.22, lift: 0.08,
@@ -1013,10 +1034,35 @@ export function createScene(canvas, labelEls = {}) {
     return u * u * (3 - 2 * u);
   };
 
+  /* Anahtarlar sadece pencere oranı değişince yeniden hesaplansın.
+     Önceden her karede camFromKey 2 kez çağrılıp 4 vektör klonlanıyordu;
+     bu GC baskısı kaydırma sırasında mikro takılma (jitter) üretiyordu. */
+  let keyCache = null;
+  let cacheAspect = 0;
+  let cacheMobile = null;
+
+  function ensureKeyCache(aspect) {
+    const mobile = aspect < 1.0;
+    if (keyCache && Math.abs(aspect - cacheAspect) < 0.002 && mobile === cacheMobile) return;
+    cacheAspect = aspect;
+    cacheMobile = mobile;
+    keyCache = KEYS.map((k) => {
+      const r = camFromKey(k, aspect);
+      return {
+        pos: r.pos, target: r.target, fov: r.fov, rotY: r.rotY,
+        door: r.door, phone: r.phone, glow: r.glow, lift: r.lift, show: r.show,
+      };
+    });
+  }
+
+  const _camPos = new THREE.Vector3();
+  const _target = new THREE.Vector3();
+
   let t = 0;          // hedef zaman çizelgesi (0..5)
   let tSmooth = 0;    // yumuşatılmış
   let baseRotY = 0;
-  let pointer = { x: 0, y: 0 };
+  let pointer = { x: 0, y: 0 };          // ham fare konumu
+  let pointerS = { x: 0, y: 0 };         // yumuşatılmış (titremeyi engeller)
   let drag = { active: false, x: 0, y: 0, rx: 0, ry: 0, vx: 0, vy: 0 };
   let labelsOn = false;
   let labelSolo = null;
@@ -1038,13 +1084,19 @@ export function createScene(canvas, labelEls = {}) {
     labelSolo = id || null;
   }
 
+  // Belirli bölümlerde (ör. kurulum) 3D kutuyu tamamen gizle.
+  let forceHide = false;
+  function setRigVisible(on) {
+    forceHide = !on;
+  }
+
   /* ---------- Boyut ---------- */
 
   function resize() {
     const w = window.innerWidth;
     const h = window.innerHeight;
     renderer.setSize(w, h, false);
-    composer?.setSize(w, h);
+    syncComposerSize();
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
   }
@@ -1092,6 +1144,7 @@ export function createScene(canvas, labelEls = {}) {
 
   const tmpV = new THREE.Vector3();
   function updateLabels() {
+    if (!labelSolo && !labelsOn) return;
     if (!Object.keys(labelRefs).length) return;
     const w = window.innerWidth;
     const h = window.innerHeight;
@@ -1119,6 +1172,47 @@ export function createScene(canvas, labelEls = {}) {
     });
   }
 
+  /* ---------- Adaptif kalite ---------- */
+
+  let sampleFrames = 0;
+  let sampleTime = 0;
+  let degraded = 0;
+
+  function evaluateQuality(rawDt) {
+    // ilk 90 kareyi ölç, sonra tek seferlik karar ver (sürekli zıplamasın)
+    if (degraded > 2) return;
+    // Sekme arkada/örtükken rAF ~1 Hz'e düşüyor; bu "yavaş" değil, kısıtlama.
+    // Ayrıca tek bir uzun kare (GC, sekme değişimi) ortalamayı bozmasın.
+    if (document.hidden || rawDt > 0.12) {
+      sampleFrames = 0;
+      sampleTime = 0;
+      return;
+    }
+    sampleFrames++;
+    sampleTime += rawDt;
+    if (sampleFrames < 90) return;
+    const avg = sampleTime / sampleFrames;
+    sampleFrames = 0;
+    sampleTime = 0;
+
+    if (avg > 0.026) {
+      // ~38 fps altı: önce çözünürlük, sonra bloom
+      if (quality.dpr > 1.0) {
+        quality.dpr = Math.max(1.0, quality.dpr - 0.25);
+        renderer.setPixelRatio(quality.dpr);
+        resize();
+      } else if (composer) {
+        composer = null;
+        bloom = null;
+      } else {
+        degraded = 3;
+      }
+      degraded++;
+    } else {
+      degraded = 3; // yeterli, bir daha dokunma
+    }
+  }
+
   /* ---------- Döngü ---------- */
 
   const clock = new THREE.Clock();
@@ -1132,8 +1226,10 @@ export function createScene(canvas, labelEls = {}) {
     if (!running) return;
     requestAnimationFrame(frame);
 
-    const dt = Math.min(0.05, clock.getDelta());
-    tSmooth += (t - tSmooth) * Math.min(1, dt * 6.4);
+    const rawDt = clock.getDelta();
+    const dt = Math.min(0.05, rawDt);
+    evaluateQuality(rawDt);
+    tSmooth += (t - tSmooth) * (1 - Math.exp(-dt * 7.5));
 
     const i = Math.floor(tSmooth);
     const f = tSmooth - i;
@@ -1142,11 +1238,12 @@ export function createScene(canvas, labelEls = {}) {
     const b = KEYS[Math.min(KEYS.length - 1, i + 1)];
 
     const aspect = window.innerWidth / window.innerHeight;
-    const A = camFromKey(a, aspect);
-    const B = camFromKey(b, aspect);
+    ensureKeyCache(aspect);
+    const A = keyCache[i];
+    const B = keyCache[Math.min(KEYS.length - 1, i + 1)];
 
-    const camPos = A.pos.clone().lerp(B.pos, e);
-    const target = A.target.clone().lerp(B.target, e);
+    const camPos = _camPos.lerpVectors(A.pos, B.pos, e);
+    const target = _target.lerpVectors(A.target, B.target, e);
     const rot = (A.rotY + (B.rotY - A.rotY) * e);
     const doorTarget = A.door + (B.door - A.door) * e;
     const phoneTarget = A.phone + (B.phone - A.phone) * e;
@@ -1154,40 +1251,48 @@ export function createScene(canvas, labelEls = {}) {
     const lift = A.lift + (B.lift - A.lift) * e;
     const showTarget = A.show + (B.show - A.show) * e;
 
-    // yumuşak takip
-    camera.position.lerp(camPos, Math.min(1, dt * 5));
-    camera.position.x += pointer.x * 0.10;
-    camera.position.y += -pointer.y * 0.07;
-    camera.fov += (A.fov + (B.fov - A.fov) * e - camera.fov) * Math.min(1, dt * 5);
-    camera.updateProjectionMatrix();
+    // Kamera konumu doğrudan tSmooth'tan geliyor: ayrıca lerp etmek
+    // kaydırma sırasında hedefin gerisinde kalıp titreme üretiyordu.
+    // fare etkisi: ham değeri değil, yumuşatılmış değeri kullan.
+    // Ham değer kullanıldığında her mousemove kareyi zıplatıyordu.
+    const pk = Math.min(1, dt * 7);
+    pointerS.x += (pointer.x - pointerS.x) * pk;
+    pointerS.y += (pointer.y - pointerS.y) * pk;
+    camera.position.copy(camPos);
+    camera.position.x += pointerS.x * 0.08;
+    camera.position.y += -pointerS.y * 0.05;
+    const fovTarget = A.fov + (B.fov - A.fov) * e;
+    if (Math.abs(camera.fov - fovTarget) > 0.03) {
+      camera.fov = fovTarget;
+      camera.updateProjectionMatrix();
+    }
     camera.lookAt(target);
     headlight.position.copy(camera.position);
 
     // kutu dönüşü
-    baseRotY += (rot - baseRotY) * Math.min(1, dt * 6);
+    baseRotY += (rot - baseRotY) * (1 - Math.exp(-dt * 7));
     rig.rotation.set(0.02, baseRotY, 0.0);
     rig.rotation.y += drag.ry;
     rig.rotation.x += drag.rx;
     rig.position.y = lift;
-    rigShow += (showTarget - rigShow) * Math.min(1, dt * 4);
+    rigShow += ((forceHide ? 0 : showTarget) - rigShow) * (1 - Math.exp(-dt * 5));
     rig.scale.setScalar(Math.max(0.0001, rigShow));
 
     // serbest bırakınca yavaşça toparla
     if (!drag.active) {
-      drag.ry *= 0.92;
-      drag.rx *= 0.92;
-      drag.ry -= drag.ry * Math.min(1, dt * 1.2);
-      drag.rx -= drag.rx * Math.min(1, dt * 1.2);
+      const decay = Math.exp(-dt * 2.6);
+      drag.ry *= decay;
+      drag.rx *= decay;
     }
     drag.ry = Math.max(-0.6, Math.min(0.6, drag.ry));
     drag.rx = Math.max(-0.35, Math.min(0.35, drag.rx));
 
     // kapak
-    doorAngle += (doorTarget * 1.86 - doorAngle) * Math.min(1, dt * 4.4);
+    doorAngle += (doorTarget * 1.86 - doorAngle) * (1 - Math.exp(-dt * 5.2));
     door.rotation.x = doorAngle;
 
     // telefon
-    phoneScale += (phoneTarget - phoneScale) * Math.min(1, dt * 4);
+    phoneScale += (phoneTarget - phoneScale) * (1 - Math.exp(-dt * 5));
     phone.scale.setScalar(Math.max(0.001, phoneScale * 0.74));
     phone.position.y = 0.06 + Math.sin(clock.elapsedTime * 0.9) * 0.03 * phoneScale;
 
@@ -1202,10 +1307,8 @@ export function createScene(canvas, labelEls = {}) {
     lcdMat.emissiveIntensity = 1.05 + breathe * 0.12;
 
     // iç aydınlatma: kapak açıldıkça yükselir
-    innerLight.intensity = doorOpen * 3.2;
-    innerLightWarm.intensity = doorOpen * 1.6;
-    innerLightFront.intensity = doorOpen * 1.3;
-    innerSpot.intensity = doorOpen * 9.0;
+    innerLight.intensity = doorOpen * 4.6;
+    innerSpot.intensity = doorOpen * 7.0;
 
     // bloom şiddeti bölüme göre
     if (bloom) {
@@ -1245,6 +1348,7 @@ export function createScene(canvas, labelEls = {}) {
     setProgress,
     setLabels,
     setLabelSolo,
+    setRigVisible,
     onFrame,
     get responsive() { return isNarrow(); },
     dispose() {

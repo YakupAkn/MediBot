@@ -74,6 +74,8 @@ function updateScroll() {
   if (progressBar) progressBar.style.width = `${(ratio * 100).toFixed(2)}%`;
 
   sceneApi?.setProgress(t);
+  // Kurulum bölümünde gerçek telefon ekranları var; 3D kutu görünmesin.
+  sceneApi?.setRigVisible(sections[idx]?.id !== "setup");
 }
 
 let ticking = false;
@@ -125,7 +127,7 @@ document.querySelectorAll(".part").forEach((part) => {
 /* ---------- Görünüşe göre yükselme ---------- */
 
 const revealTargets = [
-  ...document.querySelectorAll(".section__head, .card, .stat, .chart-card, .step, .setup__note, .footer__inner > *"),
+  ...document.querySelectorAll(".section__head, .card, .stat, .chart-card, .step, .setup__note, .setup__demo, .footer__inner > *"),
 ];
 
 revealTargets.forEach((el, i) => {
@@ -172,19 +174,111 @@ if (hint && canvas) {
   setTimeout(hide, 9000);
 }
 
+/* ---------- Kurulum: gerçek uygulama ekranları ---------- */
+
+const setupSection = document.getElementById("setup");
+const setupSteps = Array.from(document.querySelectorAll("#setupSteps .step"));
+const setupImgs = Array.from(document.querySelectorAll("#setupScreens img"));
+const setupCap = document.getElementById("setupCap");
+
+if (setupSteps.length && setupImgs.length) {
+  let shotIdx = 0;
+  let autoTimer = null;
+  let userTook = false;
+
+  const setShot = (i) => {
+    if (i === shotIdx || !setupSteps[i]) return;
+    shotIdx = i;
+    setupSteps.forEach((el, n) => {
+      el.classList.toggle("is-active", n === i);
+      el.setAttribute("aria-current", n === i ? "step" : "false");
+    });
+    setupImgs.forEach((img, n) => img.classList.toggle("is-on", n === i));
+    if (setupCap) {
+      setupCap.style.opacity = "0";
+      setTimeout(() => {
+        setupCap.textContent = setupSteps[i].dataset.cap || "";
+        setupCap.style.opacity = "1";
+      }, 180);
+    }
+  };
+
+  const stopAuto = () => {
+    userTook = true;
+    if (autoTimer) clearInterval(autoTimer);
+    autoTimer = null;
+  };
+
+  setupSteps.forEach((el, i) => {
+    el.tabIndex = 0;
+    el.setAttribute("role", "button");
+    const go = () => {
+      stopAuto();
+      setShot(i);
+    };
+    el.addEventListener("click", go);
+    el.addEventListener("pointerenter", () => {
+      stopAuto();
+      setShot(i);
+    });
+    el.addEventListener("focus", go);
+    el.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        go();
+      }
+    });
+  });
+
+  // İlk kareyi hazır tut; diğerleri bölüm görününce yüklensin.
+  const order = [0, 1, 2, 3, 4];
+  let autoIdx = 0;
+
+  const startAuto = () => {
+    if (userTook || autoTimer || document.hidden) return;
+    autoTimer = setInterval(() => {
+      autoIdx = (autoIdx + 1) % order.length;
+      setShot(order[autoIdx]);
+    }, 3800);
+  };
+
+  if (setupSection) {
+    const shotIO = new IntersectionObserver((entries) => {
+      entries.forEach((e) => {
+        if (e.isIntersecting) {
+          setupImgs.forEach((img) => { img.loading = "eager"; });
+          startAuto();
+        } else if (autoTimer) {
+          clearInterval(autoTimer);
+          autoTimer = null;
+        }
+      });
+    }, { threshold: 0.25 });
+    shotIO.observe(setupSection);
+  }
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      if (autoTimer) clearInterval(autoTimer);
+      autoTimer = null;
+    }
+  });
+}
+
 /* ---------- Grafikler ---------- */
 
 const LAYER_DATA = [
-  { label: "Android uygulama", value: 3, color: "#3ff0c4" },
-  { label: "ESP32 firmware", value: 3, color: "#ffb56b" },
-  { label: "BLE / haberleşme", value: 2, color: "#7b93ff" },
-  { label: "Geliştirme aracı", value: 1, color: "#5f7480" },
+  { label: "ESP32 firmware", value: 11, color: "#ffb56b" },
+  { label: "Android uygulama", value: 10, color: "#3ff0c4" },
+  { label: "Web sitesi", value: 9, color: "#c0d46a" },
+  { label: "BLE / haberleşme", value: 6, color: "#7b93ff" },
+  { label: "Geliştirme aracı", value: 6, color: "#5f7480" },
 ];
 
 const TIMELINE = {
-  labels: ["04.12", "07.12", "10.12", "11.12", "12.12"],
-  opened: [2, 5, 6, 9, 9],
-  resolved: [0, 1, 3, 7, 8],
+  labels: ["04.12", "06.12", "08.12", "10.12", "12.12"],
+  opened: [2, 9, 20, 32, 42],
+  resolved: [0, 4, 14, 27, 38],
 };
 
 function initCharts() {
@@ -260,7 +354,7 @@ function initCharts() {
           ctx.textBaseline = "middle";
           ctx.fillStyle = "#eaf3f6";
           ctx.font = "600 34px Sora, sans-serif";
-          ctx.fillText("9", cx, cy - 10);
+          ctx.fillText("42", cx, cy - 10);
           ctx.fillStyle = "#5f7480";
           ctx.font = "500 10px 'IBM Plex Mono', monospace";
           ctx.fillText("KAYIT", cx, cy + 16);
@@ -329,11 +423,11 @@ function initCharts() {
           },
           y: {
             min: 0,
-            max: 10,
+            max: 45,
             grid: { color: "rgba(140,210,200,0.06)", drawTicks: false },
             border: { display: false },
             ticks: {
-              stepSize: 2, color: "#5f7480",
+              stepSize: 15, color: "#5f7480",
               font: { family: "IBM Plex Mono", size: 10.5 }, padding: 8,
             },
           },

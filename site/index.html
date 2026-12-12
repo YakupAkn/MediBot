@@ -174,21 +174,60 @@
 
   <section id="setup" class="section section--setup" data-scene="setup">
     <div class="wrap setup__inner">
-      <div class="section__head section__head--left">
-        <p class="eyebrow">Kurulum</p>
-        <h2 class="h2">3 dakikada <span class="grad">hazır</span>.</h2>
-        <p class="section__sub">Telefonundan Bluetooth ile bağlan; Wi-Fi bilgisini gir. Cihaz kendi kendine sunucuya kaydolur.</p>
+      <div class="setup__copy">
+        <div class="section__head section__head--left">
+          <p class="eyebrow">Kurulum</p>
+          <h2 class="h2">3 dakikada <span class="grad">hazır</span>.</h2>
+          <p class="section__sub">Telefonundan Bluetooth ile bağlan, Wi-Fi bilgisini gir. Cihaz kendi kendine sunucuya kaydolur. Aşağıdaki ekranlar uygulamanın kendisinden alındı.</p>
+        </div>
+
+        <ol class="steps" id="setupSteps">
+          <li class="step is-active" data-shot="assets/img/app-1.png" data-cap="Cihaz tarama · PROV_ listesi">
+            <span>01</span>
+            <div><h3>Bluetooth'u aç</h3><p>Uygulama <code>PROV_</code> önekli cihazları tarar, sinyal gücüyle listeler.</p></div>
+          </li>
+          <li class="step" data-shot="assets/img/app-2.png" data-cap="Güvenlik · PoP doğrulama">
+            <span>02</span>
+            <div><h3>PoP kodunu gir</h3><p>Seri portta yazan 8 haneli kod. Yanlış kodda cihaz bağlantıyı reddeder.</p></div>
+          </li>
+          <li class="step" data-shot="assets/img/app-3.png" data-cap="Wi-Fi seçimi · gerçek ağ taraması">
+            <span>03</span>
+            <div><h3>Wi-Fi'yi seç</h3><p>Ağ listesi cihazın kendi taramasından gelir; şifre BLE üzerinden gönderilir.</p></div>
+          </li>
+          <li class="step" data-shot="assets/img/app-5.png" data-cap="Doğrulama · sunucu online">
+            <span>04</span>
+            <div><h3>Sunucuda doğrula</h3><p>Cihaz <code>/device_status</code> üzerinde online görünene kadar kurulum bitmiş sayılmaz.</p></div>
+          </li>
+          <li class="step step--warn" data-shot="assets/img/app-4.png" data-cap="Hata yakalama · AUTH_FAIL">
+            <span>!</span>
+            <div><h3>Yanlış şifre yakalanır</h3><p>AUTH_FAIL anında raporlanır; kurulum asla sessizce “başarılı” görünmez.</p></div>
+          </li>
+        </ol>
+
+        <p class="setup__note">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 13 4 4L19 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Kurulum sonrası 25 saniyelik canlı doğrulama: cihaz sunucuya ulaşmazsa uygulama hata ekranına düşer.
+        </p>
       </div>
-      <ol class="steps">
-        <li class="step"><span>1</span><div><h3>Bluetooth'u aç</h3><p>Uygulama cihazı otomatik tarar.</p></div></li>
-        <li class="step"><span>2</span><div><h3>PoP kodunu gir</h3><p>Seri portta / ekranda yazan 8 haneli kod.</p></div></li>
-        <li class="step"><span>3</span><div><h3>Wi-Fi'yi seç</h3><p>Ağ listesinden seç, şifreyi yaz.</p></div></li>
-        <li class="step"><span>4</span><div><h3>Doğrula</h3><p>Cihaz sunucuda görününce kurulum tamam.</p></div></li>
-      </ol>
-      <p class="setup__note">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 13 4 4L19 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        Yanlış şifre sessizce “başarılı” görünmez — cihaz sunucuya ulaşmazsa uygulama hata verir.
-      </p>
+
+      <div class="setup__demo">
+        <div class="phone" aria-hidden="true">
+          <div class="phone__screen" id="setupScreens">
+            <img src="assets/img/app-1.png" alt="MediBot uygulaması cihaz tarama ekranı" width="390" height="800" class="is-on" decoding="async" />
+            <img src="assets/img/app-2.png" alt="MediBot uygulaması PoP kodu giriş ekranı" width="390" height="800" loading="lazy" decoding="async" />
+            <img src="assets/img/app-3.png" alt="MediBot uygulaması Wi-Fi ağı seçim ekranı" width="390" height="800" loading="lazy" decoding="async" />
+            <img src="assets/img/app-5.png" alt="MediBot uygulaması kurulum tamamlandı ekranı" width="390" height="800" loading="lazy" decoding="async" />
+            <img src="assets/img/app-4.png" alt="MediBot uygulaması yanlış Wi-Fi şifresi hata ekranı" width="390" height="800" loading="lazy" decoding="async" />
+          </div>
+          <span class="phone__glare"></span>
+          <span class="phone__island"></span>
+        </div>
+
+        <div class="shot-meta">
+          <span class="shot-meta__live"><i></i>canlı uygulama</span>
+          <span class="shot-meta__cap" id="setupCap">Cihaz tarama · PROV_ listesi</span>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -197,21 +236,61 @@
       <div class="section__head">
         <p class="eyebrow">Saha raporu</p>
         <h2 class="h2">Hatalar <span class="grad">kayıt altında</span>.</h2>
-        <p class="section__sub">Geliştirme boyunca karşılaştığımız 9 kaydın katman dağılımı ve zaman içinde çözülme hızı.</p>
+        <p class="section__sub">9 günde açılan 42 kaydın katman dağılımı, zaman içinde çözülme hızı ve atölyede kurulan düzen.</p>
       </div>
 
       <div class="stats">
-        <div class="stat"><strong>9</strong><span>kayıtlı hata</span></div>
-        <div class="stat"><strong>6</strong><span>tamamen çözüldü</span></div>
-        <div class="stat"><strong>2</strong><span>kısmen çözüldü</span></div>
+        <div class="stat"><strong>42</strong><span>kayıtlı hata</span></div>
+        <div class="stat"><strong>38</strong><span>tamamen çözüldü</span></div>
+        <div class="stat"><strong>3</strong><span>kısmen çözüldü</span></div>
         <div class="stat"><strong>1</strong><span>test bekliyor</span></div>
+      </div>
+
+      <div class="build">
+        <div class="build__copy">
+          <p class="eyebrow">Üretim künyesi</p>
+          <h3 class="build__title">9 gün · 12,5 saat · 15.348 satır.</h3>
+          <p class="build__text">
+            Atölyede haftada 2 gün × 2 saat (4 oturum = 8 saat), evde 00:00–04:30 arası tek gece (4,5 saat).
+            Toplam <b>12,5 saat</b>. Bu sürede LCD'siz, ESP32'siz bir prototipten çalışan BLE kurulumuna,
+            Telegram botuna ve bu siteye kadar tüm hat kuruldu.
+          </p>
+          <p class="build__text build__text--mono">
+            Kotlin 4.079 · C++ 3.535 · JavaScript 3.470 · Python 832 · HTML/CSS 3.432 satır
+          </p>
+
+          <details class="build__details">
+            <summary>Atölye bilgisayarında kurulan 10 şey</summary>
+            <ol class="build__steps">
+              <li>Arduino IDE 2.x kurulumu ve ESP32 board manager URL'i</li>
+              <li>esp32 core indirme (WiFiProv + network_provisioning başlıkları için)</li>
+              <li>ArduinoJson kütüphanesi — zip ile elle kurulum, v7 API uyarlaması</li>
+              <li>LiquidCrystal_I2C kütüphanesi — uyumlu fork'u zip'ten ekleme</li>
+              <li>CH340 USB-serial sürücüsü — COM8'in görünmesi için</li>
+              <li>Partition şeması: Huge APP (3MB No OTA / 1MB SPIFFS)</li>
+              <li>Python 3 + pip; FastAPI, Uvicorn, Pydantic, Requests</li>
+              <li>Git kurulumu, depo klonu ve commit akışı</li>
+              <li>Android SDK platform-tools + adb, USB hata ayıklama izni</li>
+              <li>Port/sürücü çakışmaları ve antivirüs engellerinin giderilmesi</li>
+            </ol>
+          </details>
+        </div>
+
+        <div class="build__grid">
+          <div><strong>12,5</strong><span>toplam saat</span></div>
+          <div><strong>15.348</strong><span>satır kod</span></div>
+          <div><strong>4</strong><span>programlama dili</span></div>
+          <div><strong>15</strong><span>kütüphane</span></div>
+          <div><strong>10</strong><span>atölye kurulumu</span></div>
+          <div><strong>17</strong><span>commit</span></div>
+        </div>
       </div>
 
       <div class="charts">
         <figure class="chart-card">
           <figcaption>
             <h3>Katmana göre dağılım</h3>
-            <p>9 kaydın hangi katmanda oluştuğu</p>
+            <p>42 kaydın hangi katmanda oluştuğu</p>
           </figcaption>
           <div class="chart-box"><canvas id="chartLayer" height="320"></canvas></div>
         </figure>
@@ -223,7 +302,7 @@
           <div class="chart-box"><canvas id="chartTimeline" height="320"></canvas></div>
         </figure>
       </div>
-      <p class="footnote">Veriler <code>HATA_KAYDI.json</code> ve git geçmişinden üretildi · son güncelleme 12.12.2026</p>
+      <p class="footnote">Veriler <code>HATA_KAYDI.json</code>, git geçmişi ve atölye defterinden üretildi · son güncelleme 12.12.2026</p>
     </div>
   </section>
 

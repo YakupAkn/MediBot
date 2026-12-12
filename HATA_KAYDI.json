@@ -4,8 +4,8 @@
   "cihaz_mac": "8c:94:df:91:5d:70",
   "telefon": "Xiaomi 23053RN02A (fire_global) - Android",
   "uygulama_paketi": "com.yakupakn.medibot",
-  "firmware_son_surum": "2.1.20",
-  "kayit_tarihi": "2026-12-11",
+  "firmware_son_surum": "2.1.21",
+  "kayit_tarihi": "2026-12-12",
   "hata_kayitlari": [
     {
       "id": 1,
@@ -95,6 +95,336 @@
       "kok_neden": "PowerShell Get-Content/Set-Content varsayilan ANSI (cp1254) kodlamasi UTF-8 dosyayi yanlis okuyup yeniden yazdi.",
       "cozum": "Tum metin UTF-8 olarak okunup, bozulmus baytlar geri cozulerek duzeltildi; dosya UTF-8 (BOM'suz, LF) olarak yazildi.",
       "dosya": "medibot/medibot.ino",
+      "durum": "cozuldu"
+    },
+    {
+      "id": 10,
+      "baslik": "Provisioning sonrasi sahte basari",
+      "katman": "Android uygulama",
+      "belirti": "BLE yaniti OK donuyor, uygulama 'Kurulum basarili' gosteriyor; ama cihaz aga baglanmamis, Telegram'a dusmuyor.",
+      "kok_neden": "Basari olcutu yalnizca BLE yanitiydi. Sifre yanlis olsa bile provisioning oturumu kapanabildigi icin yaniltici sonuc uretiyordu.",
+      "cozum": "Kurulum sonrasi /device_status 25 sn boyunca poll ediliyor; online olmazsa hata ekrani gosteriliyor.",
+      "dosya": "app/src/main/java/com/yakupakn/medibot/provisioning/MediBotProvisioner.kt",
+      "durum": "cozuldu"
+    },
+    {
+      "id": 11,
+      "baslik": "Yanlis PoP kodu ile oturum acilabiliyor",
+      "katman": "ESP32 firmware",
+      "belirti": "Provisioning 'security 1' beklenirken PoP dogrulanmadan oturum kuruluyordu.",
+      "kok_neden": "NETWORK_PROV_SECURITY makrosu core surumunde SECURITY_0'a dusuyordu; PoP alani gonderilse de dogrulanmiyordu.",
+      "cozum": "Sabit NETWORK_PROV_SECURITY_1 kullanildi; basarisiz PoP'ta oturum reddediliyor.",
+      "dosya": "medibot/medibot.ino",
+      "durum": "cozuldu"
+    },
+    {
+      "id": 12,
+      "baslik": "Arka planda BLE baglantisi kopuyor",
+      "katman": "Android uygulama",
+      "belirti": "Ekran kapaninca veya uygulama arka plana gecince provisioning yarida kaliyor.",
+      "kok_neden": "Activity lifecycle ile GATT baglantisi sonlandiriliyordu; ekran uykuya girince islem kesiliyordu.",
+      "cozum": "Kurulum boyunca keepScreenOn + baglanti durumu izleyici eklendi; kopmada otomatik yeniden baglanma.",
+      "dosya": "app/src/main/java/com/yakupakn/medibot/provisioning/MediBotProvisioner.kt",
+      "durum": "cozuldu"
+    },
+    {
+      "id": 13,
+      "baslik": "Wi-Fi listesi bos donuyor",
+      "katman": "Android uygulama",
+      "belirti": "Cihaz bulunuyor, PoP giriliyor, ancak 'Wi-Fi agi bulunamadi' ekrani geliyor.",
+      "kok_neden": "scanNetworks cagrisi servis kesfi tamamlanmadan ve izinler verilmeden yapiliyordu; arama sonucu bos kaliyordu.",
+      "cozum": "Izin kontrolu + servis hazir olana kadar bekleme + 2 kez yeniden tarama eklendi.",
+      "dosya": "app/src/main/java/com/yakupakn/medibot/provisioning/MediBotProvisioner.kt",
+      "durum": "cozuldu"
+    },
+    {
+      "id": 14,
+      "baslik": "Turkce karakterler bozuk gorunuyor",
+      "katman": "Android uygulama",
+      "belirti": "Ekranlarda 'Güvenlik' yerine 'GÃ¼venlik' gibi mojibake metinler.",
+      "kok_neden": "Kaynak dosyalar farkli kodlamalarla kaydedilmis; Gradle UTF-8 zorlamiyordu.",
+      "cozum": "compileOptions.encoding = UTF-8 ve dosyalarin UTF-8'e cevrilmesi.",
+      "dosya": "app/build.gradle.kts",
+      "durum": "cozuldu"
+    },
+    {
+      "id": 15,
+      "baslik": "Yeni APK eski surumun uzerine kurulamiyor",
+      "katman": "Android uygulama",
+      "belirti": "INSTALL_FAILED_UPDATE_INCOMPATIBLE; imza uyusmuyor hatasi.",
+      "kok_neden": "Farkli makinede uretilen debug APK farkli debug keystore ile imzalanmis.",
+      "cozum": "Eski paket kaldirildi, tek keystore ile tutarli debug imza.",
+      "dosya": "app/build.gradle.kts",
+      "durum": "cozuldu"
+    },
+    {
+      "id": 16,
+      "baslik": "Bluetooth kapaliyken anlasilmaz hata",
+      "katman": "Android uygulama",
+      "belirti": "Kullanici 'Cihaz bulunamadi' saniyor; aslinda Bluetooth kapali.",
+      "kok_neden": "Tarama oncesi adaptor durumu kontrol edilmiyordu.",
+      "cozum": "BluetoothOffScreen eklendi; adaptor durumu canli dinleniyor, acilinca otomatik tarama.",
+      "dosya": "app/src/main/java/com/yakupakn/medibot/ui/screens/BluetoothOffScreen.kt",
+      "durum": "cozuldu"
+    },
+    {
+      "id": 17,
+      "baslik": "Sunucu adresi eski LAN IP'de kalmis",
+      "katman": "Android uygulama",
+      "belirti": "Cihaz kaydolamiyor, /register zaman asimina dusuyor.",
+      "kok_neden": "Kablosuz adaptor IP'si 192.168.1.169 -> 192.168.1.103 olarak degismis; app varsayilani ve secrets.h eski adresi tutuyordu.",
+      "cozum": "Varsayilan serverUrl ve firmware SERVER_URL guncellendi; adres artik tek yerden yonetiliyor.",
+      "dosya": "app/src/main/java/com/yakupakn/medibot/ui/ProvisioningViewModel.kt",
+      "durum": "cozuldu"
+    },
+    {
+      "id": 18,
+      "baslik": "BLE MTU 23 ile buyuk paket kesiliyor",
+      "katman": "BLE / haberlesme",
+      "belirti": "Wi-Fi sifresi uzun oldugunda provisioning yarida kesiliyor, cihaz baglanmiyor.",
+      "kok_neden": "Varsayilan MTU 23 iken 100+ baytlik JSON tek yazimda gonderiliyordu.",
+      "cozum": "MTU 517 talep edildi; desteklenmezse parcali yazim uygulaniyor.",
+      "dosya": "app/src/main/java/com/yakupakn/medibot/provisioning/MediBotProvisioner.kt",
+      "durum": "cozuldu"
+    },
+    {
+      "id": 19,
+      "baslik": "Android 12+ tarama izni reddediliyor",
+      "katman": "BLE / haberlesme",
+      "belirti": "Izin ekrani geciliyor ama tarama baslamiyor; logcat'te SecurityException.",
+      "kok_neden": "BLUETOOTH_SCAN icin neverForLocation bayragi ve connect izni eksikti.",
+      "cozum": "BLUETOOTH_SCAN + BLUETOOTH_CONNECT + fine location izinleri tek akista istendi.",
+      "dosya": "app/src/main/java/com/yakupakn/medibot/ui/screens/PermissionsScreen.kt",
+      "durum": "cozuldu"
+    },
+    {
+      "id": 20,
+      "baslik": "PoP proof hesaplamasi reddediliyor",
+      "katman": "BLE / haberlesme",
+      "belirti": "Dogru PoP girilse bile cihaz 'proof invalid' donuyor.",
+      "kok_neden": "Proof of possession base64 kodlamasi ve username alani protokole uymuyordu.",
+      "cozum": "Espressif provisioning kutuphanesinin kendi PoP akisina gecildi.",
+      "dosya": "app/src/main/java/com/yakupakn/medibot/provisioning/MediBotProvisioner.kt",
+      "durum": "cozuldu"
+    },
+    {
+      "id": 21,
+      "baslik": "GATT 133 hatasi tekrar ediyor",
+      "katman": "BLE / haberlesme",
+      "belirti": "Baglanti denemelerinin bir kismi status=133 ile dusuyor.",
+      "kok_neden": "Tarama surerken baglanti aciliyor; Android GATT katmani kararsiz kaliyor.",
+      "cozum": "Baglanti oncesi tarama durduruluyor, 300 ms bekleme ve 3 deneme eklendi.",
+      "dosya": "app/src/main/java/com/yakupakn/medibot/provisioning/MediBotProvisioner.kt",
+      "durum": "kismen cozuldu / izleniyor"
+    },
+    {
+      "id": 22,
+      "baslik": "WiFiProv QR/claim olmadan baslamiyor",
+      "katman": "ESP32 firmware",
+      "belirti": "Seri logda provisioning servisi baslatilamadi; cihaz PROV_ olarak yayin yapmiyor.",
+      "kok_neden": "WiFiProv.beginProvisioning parametreleri (scheme, pop, service name) eksikti.",
+      "cozum": "PROV_MB-<MAC> servis adi, security1 semasi ve PoP ile baslatma duzeltildi.",
+      "dosya": "medibot/medibot.ino",
+      "durum": "cozuldu"
+    },
+    {
+      "id": 23,
+      "baslik": "CRED_FAIL olayi yakalanmiyor",
+      "katman": "ESP32 firmware",
+      "belirti": "Yanlis sifrede cihaz sessizce bekliyor; uygulama zaman asimina ugruyor.",
+      "kok_neden": "Event handler'da ARDUINO_EVENT_PROV_CRED_FAIL kimligi karsilanmiyordu.",
+      "cozum": "CRED_FAIL yakalanip prov_fail bayragi Preferences'a yaziliyor ve uygulamaya bildiriliyor.",
+      "dosya": "medibot/medibot.ino",
+      "durum": "cozuldu"
+    },
+    {
+      "id": 24,
+      "baslik": "Yanlis sifrede sonsuz yeniden deneme",
+      "katman": "ESP32 firmware",
+      "belirti": "Cihaz yanlis sifreyle defalarca baglanmayi deniyor, BLE oturumu kapanmiyor.",
+      "kok_neden": "Basarisiz kimlik bilgisi sonrasi provisioning durumu sifirlanmiyordu.",
+      "cozum": "prov_fail sonrasi ~2.5 sn bekleyip ESP.restart() ile temiz baslangic.",
+      "dosya": "medibot/medibot.ino",
+      "durum": "cozuldu"
+    },
+    {
+      "id": 25,
+      "baslik": "Sketch too big - bolumleme yetersiz",
+      "katman": "ESP32 firmware",
+      "belirti": "Derleme 'Sketch too big' hatasiyla bitiyor.",
+      "kok_neden": "Varsayilan partition semasi 1.3 MB app alanina izin veriyordu; firmware 1.8 MB.",
+      "cozum": "Huge APP (3MB No OTA / 1MB SPIFFS) semasina gecildi.",
+      "dosya": "medibot/medibot.ino",
+      "durum": "cozuldu"
+    },
+    {
+      "id": 26,
+      "baslik": "Preferences anahtarlari cakisiyor",
+      "katman": "ESP32 firmware",
+      "belirti": "Cihaz yeniden baslayinca eski Wi-Fi bilgisi geri geliyor.",
+      "kok_neden": "Ayni namespace icinde farkli islevler ayni anahtarlari kullaniyordu.",
+      "cozum": "Ayri namespace ve prov/cred anahtarlari ayrildi.",
+      "dosya": "medibot/medibot.ino",
+      "durum": "cozuldu"
+    },
+    {
+      "id": 27,
+      "baslik": "NTP olmadigi icin ilac saati kayiyor",
+      "katman": "ESP32 firmware",
+      "belirti": "Cihaz acildiktan sonra saat 1970'ten basliyor; hatirlatma zamani sasiriyor.",
+      "kok_neden": "Wi-Fi baglantisi sonrasi configTime cagrilmiyordu.",
+      "cozum": "configTime + TZ Europe/Istanbul ve saat senkronu beklemesi eklendi.",
+      "dosya": "medibot/medibot.ino",
+      "durum": "cozuldu"
+    },
+    {
+      "id": 28,
+      "baslik": "Buzzer ve LED birlikte acilinca reset",
+      "katman": "ESP32 firmware",
+      "belirti": "Hatirlatma aninda cihaz yeniden basliyor; seri log brownout gosteriyor.",
+      "kok_neden": "Iki cikis ayni anda tam akimla suruluyor, besleme gerilimi dusuyordu.",
+      "cozum": "Cikislar kademeli suruldu; buzzer PWM ile yumusak baslatildi.",
+      "dosya": "medibot/medibot.ino",
+      "durum": "cozuldu"
+    },
+    {
+      "id": 29,
+      "baslik": "COM8 hic gorunmuyor",
+      "katman": "Gelistirme araci",
+      "belirti": "Arduino IDE ve arduino-cli board list bos donuyor.",
+      "kok_neden": "Kartta CH340 USB-serial cevirici var; Windows surucusu kurulu degildi.",
+      "cozum": "CH340 surucusu kuruldu, kablo degistirildi, port COM8 olarak tanindi.",
+      "dosya": "surucu / aygit yoneticisi",
+      "durum": "cozuldu"
+    },
+    {
+      "id": 30,
+      "baslik": "ArduinoJson kutuphanesi kurulamiyor",
+      "katman": "Gelistirme araci",
+      "belirti": "Kutuphane yoneticisi indirme hatasi veriyor; derleme ArduinoJson bulunamiyor diyor.",
+      "kok_neden": "Atolye bilgisayarinda internet/proxy kisitlamasi vardi.",
+      "cozum": "Kutuphane zip olarak indirilip Sketch > Include Library > Add .ZIP ile elle kuruldu; surum 7 API'sine gore kod uyarlandi.",
+      "dosya": "medibot/medibot.ino",
+      "durum": "cozuldu"
+    },
+    {
+      "id": 31,
+      "baslik": "ESP32 core ve kutuphane surum catismasi",
+      "katman": "Gelistirme araci",
+      "belirti": "WiFiProv ve network_provisioning basliklari bulunamiyor; derleme duruyor.",
+      "kok_neden": "Kurulu esp32 core surumu ile ornek kodun bekledigi API farkliydi.",
+      "cozum": "Board manager URL'i eklendi, esp32 core guncellendi, eksik kutuphaneler zip ile tamamlandi.",
+      "dosya": "Arduino IDE / board manager",
+      "durum": "cozuldu"
+    },
+    {
+      "id": 32,
+      "baslik": "Kaydirma sirasinda kamera titriyor",
+      "katman": "Web sitesi",
+      "belirti": "3D kutu scroll ederken mikro ziplamalar yapiyor; metin akici ama sahne titriyor.",
+      "kok_neden": "Her karede camFromKey iki kez cagrilip 4 vektor klonlaniyordu; ayrica kamera konumu ikinci kez lerp ediliyordu (hedefin gerisinde kalma).",
+      "cozum": "Anahtarlar pencere oranina gore onbellege alindi, vektorler yeniden kullanildi, cift lerp kaldirildi.",
+      "dosya": "site/assets/js/scene.js",
+      "durum": "cozuldu"
+    },
+    {
+      "id": 33,
+      "baslik": "Sitede dusuk FPS (2x DPR + soft golge + bloom)",
+      "katman": "Web sitesi",
+      "belirti": "Ozellikle entegre GPU'lu dizustunde sayfa kayarken 20 FPS altina dusuyor.",
+      "kok_neden": "Cihaz guvenligi olmadan 2x piksel orani, PCFSoft golge ve tam cozunurluk bloom birlikte aciliyordu.",
+      "cozum": "GPU sinifina gore kalite butcesi; 1.25x DPR, 512 golge, yarim cozunurluk bloom ve adaptif dusurme.",
+      "dosya": "site/assets/js/scene.js",
+      "durum": "cozuldu"
+    },
+    {
+      "id": 34,
+      "baslik": "Parca etiketleri ust uste biniyor",
+      "katman": "Web sitesi",
+      "belirti": "Inside bolumunde 9 etiket ayni anda aciliyor, okunmuyor.",
+      "kok_neden": "Etiketler otomatik gorunur ve ekran kenarina yigiliyordu.",
+      "cozum": "Etiketler yalnizca ilgili parca kartina hover/focus ile tek tek gosteriliyor.",
+      "dosya": "site/assets/js/scene.js",
+      "durum": "cozuldu"
+    },
+    {
+      "id": 35,
+      "baslik": "Bloom tum sahneyi sisliyor",
+      "katman": "Web sitesi",
+      "belirti": "LCD ve LED'ler parlak ama metal yuzeyler de parlaktan beyaza kaciyor.",
+      "kok_neden": "Bloom esigi dusuk ve tum emissive olmayan yuzeyler esik ustunde kaliyordu.",
+      "cozum": "Esik 0.9'a cikarildi, yalnizca gercek emissive yuzeyler bloom'a giriyor.",
+      "dosya": "site/assets/js/scene.js",
+      "durum": "cozuldu"
+    },
+    {
+      "id": 36,
+      "baslik": "Mobilde kutu metnin uzerine biniyor",
+      "katman": "Web sitesi",
+      "belirti": "Telefonda dikey yerlesimde 3D kutu baslik ve paragrafi kapatiyor.",
+      "kok_neden": "Kamera kadraji yalnizca masaustu icin ayarlanmisti; NDC ofseti yoktu.",
+      "cozum": "cx/cy NDC parametreleri ve mobil icin ayri mdist/mcy degerleri eklendi.",
+      "dosya": "site/assets/js/scene.js",
+      "durum": "cozuldu"
+    },
+    {
+      "id": 37,
+      "baslik": "Footer'da kutu ekrandan tasiyor",
+      "katman": "Web sitesi",
+      "belirti": "Sayfa sonunda 3D kutu sag ust kosede kirpiliyor.",
+      "kok_neden": "Footer anahtari cx/cy ve olcek degerleri masaustu kadrajina goreydi.",
+      "cozum": "Footer icin kucultulmus dist ve sag ust cx/cy degerleri tanimlandi.",
+      "dosya": "site/assets/js/scene.js",
+      "durum": "cozuldu"
+    },
+    {
+      "id": 38,
+      "baslik": "Three.js CDN'den yuklenmiyor",
+      "katman": "Web sitesi",
+      "belirti": "Sahne bazen bos geliyor; konsolda import map / 404 hatalari.",
+      "kok_neden": "Kutuphane CDN'e bagimliydi; atolye ve yerel agda dis erisim kisitli.",
+      "cozum": "Three.js r170 ve addons vendor/ altina alindi, importmap yerel yola cevrildi.",
+      "dosya": "site/vendor/",
+      "durum": "cozuldu"
+    },
+    {
+      "id": 39,
+      "baslik": "Grafikler bolumden cikinca yeniden animasyon",
+      "katman": "Web sitesi",
+      "belirti": "Errors bolumune her girisde grafikler bastan ciziliyor, sayfa kasıyor.",
+      "kok_neden": "Chart olusturma scroll olayina bagliydi; her gecisde tekrar calisiyordu.",
+      "cozum": "IntersectionObserver ile tek seferlik baslatma ve observer'i kapatma.",
+      "dosya": "site/assets/js/main.js",
+      "durum": "cozuldu"
+    },
+    {
+      "id": 40,
+      "baslik": "Scroll takibi layout thrash yapiyor",
+      "katman": "Web sitesi",
+      "belirti": "Sayfa kaydirirken islemci kullanimi yukseliyor, kaydirma gecikiyor.",
+      "kok_neden": "Her scroll olayinda getBoundingClientRect tum bolumler icin tekrar hesaplaniyordu.",
+      "cozum": "rAF ile tekilleme, passive listener ve onbelleklenen bolum olcumleri.",
+      "dosya": "site/assets/js/main.js",
+      "durum": "cozuldu"
+    },
+    {
+      "id": 41,
+      "baslik": "Atolye bilgisayarinda Python sunucu baslamiyor",
+      "katman": "Gelistirme araci",
+      "belirti": "server.py calisiyor gibi ama 8000 portu dinlenmiyor.",
+      "kok_neden": "fastapi/uvicorn kurulu degildi; ayrica port baska surecte kilitliydi.",
+      "cozum": "pip ile bagimliliklar kuruldu, port sahibi surec kapatildi, 0.0.0.0:8000 dinlemeye alindi.",
+      "dosya": "server.py",
+      "durum": "cozuldu"
+    },
+    {
+      "id": 42,
+      "baslik": "Reg key uyusmazligi (401)",
+      "katman": "Gelistirme araci",
+      "belirti": "Cihaz /register cagrisinda 401 donuyor, kayit tamamlanmiyor.",
+      "kok_neden": "config.json'daki reg_key (12345678910) ile firmware secrets.h (12345678) farkliydi.",
+      "cozum": "Firmware REG_KEY sunucu config ile hizalandi ve yeniden derlendi.",
+      "dosya": "medibot/secrets.h",
       "durum": "cozuldu"
     }
   ]
