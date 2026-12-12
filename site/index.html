@@ -14,6 +14,8 @@
 </head>
 <body>
 
+<div class="flowbar" aria-hidden="true"><i id="flowLine"></i></div>
+
 <div class="bg" aria-hidden="true">
   <div class="bg-grid"></div>
   <div class="bg-glow bg-glow--teal"></div>
@@ -44,8 +46,24 @@
     <a href="#setup">Kurulum</a>
     <a href="#errors">Hata analizi</a>
   </nav>
-  <span class="nav__chip"><i></i>v2.1.21</span>
+  <button class="nav__chip" id="gitBtn" type="button" aria-haspopup="dialog" aria-controls="gitPanel">
+    <i></i>v2.1.21
+  </button>
 </header>
+
+<!-- GitHub commit penceresi -->
+<div class="gitwin" id="gitPanel" role="dialog" aria-modal="false" aria-label="GitHub commit geçmişi" hidden>
+  <div class="gitwin__bar" id="gitDrag">
+    <span class="gitwin__dots"><i></i><i></i><i></i></span>
+    <span class="gitwin__title">YakupAkn / Deneyap-Akilli--lac-Kutusu</span>
+    <a class="gitwin__open" href="https://github.com/YakupAkn/Deneyap-Akilli--lac-Kutusu" target="_blank" rel="noopener">GitHub'da aç ↗</a>
+    <button class="gitwin__x" id="gitClose" type="button" aria-label="Kapat">×</button>
+  </div>
+  <div class="gitwin__body">
+    <ol class="commits" id="commitList"></ol>
+    <p class="gitwin__foot"><span class="dot"></span> main · <b id="commitCount">18</b> commit · son push 12 Ara 2026</p>
+  </div>
+</div>
 
 <main id="main">
 
@@ -178,27 +196,27 @@
         <div class="section__head section__head--left">
           <p class="eyebrow">Kurulum</p>
           <h2 class="h2">3 dakikada <span class="grad">hazır</span>.</h2>
-          <p class="section__sub">Telefonundan Bluetooth ile bağlan, Wi-Fi bilgisini gir. Cihaz kendi kendine sunucuya kaydolur. Aşağıdaki ekranlar uygulamanın kendisinden alındı.</p>
+          <p class="section__sub">Telefonundan Bluetooth ile bağlan, Wi-Fi bilgisini gir. Cihaz kendi kendine sunucuya kaydolur. Sağdaki telefon, uygulamanın gerçek akışını canlı oynatır.</p>
         </div>
 
         <ol class="steps" id="setupSteps">
-          <li class="step is-active" data-shot="assets/img/app-1.png" data-cap="Cihaz tarama · PROV_ listesi">
+          <li class="step is-active" data-scr="0" data-cap="Cihaz tarama · PROV_ listesi">
             <span>01</span>
             <div><h3>Bluetooth'u aç</h3><p>Uygulama <code>PROV_</code> önekli cihazları tarar, sinyal gücüyle listeler.</p></div>
           </li>
-          <li class="step" data-shot="assets/img/app-2.png" data-cap="Güvenlik · PoP doğrulama">
+          <li class="step" data-scr="1" data-cap="Güvenlik · PoP doğrulama">
             <span>02</span>
             <div><h3>PoP kodunu gir</h3><p>Seri portta yazan 8 haneli kod. Yanlış kodda cihaz bağlantıyı reddeder.</p></div>
           </li>
-          <li class="step" data-shot="assets/img/app-3.png" data-cap="Wi-Fi seçimi · gerçek ağ taraması">
+          <li class="step" data-scr="2" data-cap="Wi-Fi seçimi · gerçek ağ taraması">
             <span>03</span>
             <div><h3>Wi-Fi'yi seç</h3><p>Ağ listesi cihazın kendi taramasından gelir; şifre BLE üzerinden gönderilir.</p></div>
           </li>
-          <li class="step" data-shot="assets/img/app-5.png" data-cap="Doğrulama · sunucu online">
+          <li class="step" data-scr="3" data-cap="Doğrulama · sunucu online">
             <span>04</span>
             <div><h3>Sunucuda doğrula</h3><p>Cihaz <code>/device_status</code> üzerinde online görünene kadar kurulum bitmiş sayılmaz.</p></div>
           </li>
-          <li class="step step--warn" data-shot="assets/img/app-4.png" data-cap="Hata yakalama · AUTH_FAIL">
+          <li class="step step--warn" data-scr="4" data-cap="Hata yakalama · AUTH_FAIL">
             <span>!</span>
             <div><h3>Yanlış şifre yakalanır</h3><p>AUTH_FAIL anında raporlanır; kurulum asla sessizce “başarılı” görünmez.</p></div>
           </li>
@@ -210,17 +228,73 @@
         </p>
       </div>
 
-      <div class="setup__demo">
-        <div class="phone" aria-hidden="true">
-          <div class="phone__screen" id="setupScreens">
-            <img src="assets/img/app-1.png" alt="MediBot uygulaması cihaz tarama ekranı" width="390" height="800" class="is-on" decoding="async" />
-            <img src="assets/img/app-2.png" alt="MediBot uygulaması PoP kodu giriş ekranı" width="390" height="800" loading="lazy" decoding="async" />
-            <img src="assets/img/app-3.png" alt="MediBot uygulaması Wi-Fi ağı seçim ekranı" width="390" height="800" loading="lazy" decoding="async" />
-            <img src="assets/img/app-5.png" alt="MediBot uygulaması kurulum tamamlandı ekranı" width="390" height="800" loading="lazy" decoding="async" />
-            <img src="assets/img/app-4.png" alt="MediBot uygulaması yanlış Wi-Fi şifresi hata ekranı" width="390" height="800" loading="lazy" decoding="async" />
+      <div class="setup__demo" id="setupDemo">
+        <div class="phone" id="setupPhone" aria-hidden="true">
+          <div class="phone__screen">
+            <div class="app">
+              <div class="app__bar">
+                <b>MediBot</b>
+                <span class="app__chip">BLE</span>
+                <span class="app__batt"><i></i></span>
+              </div>
+
+              <section class="scr is-on" data-scr="0">
+                <h4>Yakındaki cihazlar</h4>
+                <p class="scr__hint">Bluetooth ile eşleşme · taranıyor</p>
+                <ul class="devs">
+                  <li class="dev is-pick"><b>PROV_MB-705D91DF948C</b><small>−42 dBm</small></li>
+                  <li class="dev"><b>PROV_MB-A31C0F22B7E4</b><small>−67 dBm</small></li>
+                  <li class="dev"><b>PROV_MB-11E9D4C8A0F2</b><small>−81 dBm</small></li>
+                </ul>
+                <div class="btn-ui">Bağlan</div>
+              </section>
+
+              <section class="scr" data-scr="1">
+                <h4>Güvenlik kodu</h4>
+                <p class="scr__hint">Cihazın seri portunda yazan 8 karakter</p>
+                <div class="pop" id="popBox">
+                  <i>U</i><i>T</i><i>M</i><i>6</i><i>3</i><i>8</i><i>2</i><i>B</i>
+                </div>
+                <div class="pop__ok" id="popOk">Kod doğrulandı · oturum açıldı</div>
+                <div class="btn-ui" id="popBtn">Doğrula</div>
+              </section>
+
+              <section class="scr" data-scr="2">
+                <h4>Wi-Fi ağı</h4>
+                <p class="scr__hint">Cihazın taradığı ağlar</p>
+                <ul class="wifi" id="wifiList">
+                  <li data-ssid="FiberHGW_ZTY4JF"><b>FiberHGW_ZTY4JF</b><small>WPA2</small></li>
+                  <li data-ssid="R12"><b>R12</b><small>WPA2</small></li>
+                  <li data-ssid="GURBET01"><b>GURBET01</b><small>WPA2</small></li>
+                  <li data-ssid="VODAFONE_F49172"><b>VODAFONE_F49172</b><small>WPA2</small></li>
+                </ul>
+                <div class="pwd" id="wifiPwd"><span>Şifre</span><i></i></div>
+                <div class="btn-ui" id="wifiBtn">Bağlan</div>
+              </section>
+
+              <section class="scr scr--ok" data-scr="3">
+                <div class="ok-ring"><i></i></div>
+                <h4>Kurulum tamam</h4>
+                <p class="scr__hint">Cihaz sunucuda <b>online</b></p>
+                <div class="ok-row"><span>Cihaz</span><b>MB-705D91DF948C</b></div>
+                <div class="ok-row"><span>Ağ</span><b>FiberHGW_ZTY4JF</b></div>
+                <div class="ok-row"><span>Sunucu</span><b>192.168.1.103:8000</b></div>
+                <div class="btn-ui btn-ui--ghost">Panele git</div>
+              </section>
+
+              <section class="scr scr--err" data-scr="4">
+                <div class="err-ring"><i>!</i></div>
+                <h4>Bağlantı kurulamadı</h4>
+                <p class="scr__hint">Wi-Fi şifresi cihaz tarafından reddedildi</p>
+                <div class="err-code">AUTH_FAIL · prov_fail</div>
+                <p class="scr__note">Cihaz yeniden kurulum moduna döndü. Şifreyi kontrol edip tekrar dene.</p>
+                <div class="btn-ui">Tekrar dene</div>
+              </section>
+            </div>
           </div>
           <span class="phone__glare"></span>
           <span class="phone__island"></span>
+          <span class="phone__shadow"></span>
         </div>
 
         <div class="shot-meta">
@@ -249,10 +323,9 @@
       <div class="build">
         <div class="build__copy">
           <p class="eyebrow">Üretim künyesi</p>
-          <h3 class="build__title">9 gün · 12,5 saat · 15.348 satır.</h3>
+          <h3 class="build__title">9 gün · 24,5 saat · 15.348 satır.</h3>
           <p class="build__text">
-            Atölyede haftada 2 gün × 2 saat (4 oturum = 8 saat), evde 00:00–04:30 arası tek gece (4,5 saat).
-            Toplam <b>12,5 saat</b>. Bu sürede LCD'siz, ESP32'siz bir prototipten çalışan BLE kurulumuna,
+            Atölyede haftada 2 gün × 2 saat (4 oturum = 8 saat); evde 00:00–04:30 gecesi (4,5 saat) ve ardından 12 saatlik ek mesai. Toplam <b>24,5 saat</b>. Bu sürede LCD'siz, ESP32'siz bir prototipten çalışan BLE kurulumuna,
             Telegram botuna ve bu siteye kadar tüm hat kuruldu.
           </p>
           <p class="build__text build__text--mono">
@@ -277,12 +350,12 @@
         </div>
 
         <div class="build__grid">
-          <div><strong>12,5</strong><span>toplam saat</span></div>
+          <div><strong>24,5</strong><span>toplam saat</span></div>
           <div><strong>15.348</strong><span>satır kod</span></div>
           <div><strong>4</strong><span>programlama dili</span></div>
           <div><strong>15</strong><span>kütüphane</span></div>
           <div><strong>10</strong><span>atölye kurulumu</span></div>
-          <div><strong>17</strong><span>commit</span></div>
+          <div><strong>21</strong><span>commit</span></div>
         </div>
       </div>
 
@@ -331,6 +404,13 @@
   </footer>
 
 </main>
+
+<nav class="dock" aria-label="Hızlı bölüm menüsü">
+  <a href="#features">Özellik</a>
+  <a href="#inside">İçi</a>
+  <a href="#setup">Kurulum</a>
+  <a href="#errors">Hatalar</a>
+</nav>
 
 <script type="importmap">
 {

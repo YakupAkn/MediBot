@@ -174,95 +174,261 @@ if (hint && canvas) {
   setTimeout(hide, 9000);
 }
 
-/* ---------- Kurulum: gerçek uygulama ekranları ---------- */
+/* ---------- Kurulum: canlı uygulama + yerden kalkan telefon ---------- */
 
+const setupDemo = document.getElementById("setupDemo");
 const setupSection = document.getElementById("setup");
 const setupSteps = Array.from(document.querySelectorAll("#setupSteps .step"));
-const setupImgs = Array.from(document.querySelectorAll("#setupScreens img"));
+const setupScr = Array.from(document.querySelectorAll("#setupDemo .scr"));
 const setupCap = document.getElementById("setupCap");
+const popCells = Array.from(document.querySelectorAll("#popBox i"));
+const popOk = document.getElementById("popOk");
+const popBtn = document.getElementById("popBtn");
+const wifiRows = Array.from(document.querySelectorAll("#wifiList li"));
+const wifiPwd = document.querySelector("#wifiPwd i");
+const wifiBtn = document.getElementById("wifiBtn");
 
-if (setupSteps.length && setupImgs.length) {
-  let shotIdx = 0;
+const POP_CODE = "UTM6382B";
+const WIFI_PASS = "e9euXk7xFYCA";
+const DUR = [3800, 4600, 5600, 4200, 4600];
+
+if (setupScr.length) {
+  let idx = 0;
+  let timers = [];
   let autoTimer = null;
-  let userTook = false;
 
-  const setShot = (i) => {
-    if (i === shotIdx || !setupSteps[i]) return;
-    shotIdx = i;
+  const clearTimers = () => {
+    timers.forEach(clearTimeout);
+    timers = [];
+  };
+  const later = (fn, ms) => {
+    timers.push(setTimeout(fn, ms));
+  };
+
+  const resetPop = () => {
+    popCells.forEach((c) => {
+      c.textContent = "";
+      c.classList.remove("is-fill", "is-cursor");
+    });
+    popOk?.classList.remove("is-on");
+  };
+
+  const typePop = () => {
+    popCells.forEach((c, n) => {
+      later(() => {
+        c.textContent = POP_CODE[n];
+        c.classList.add("is-fill");
+        popCells.forEach((x) => x.classList.remove("is-cursor"));
+        if (n < POP_CODE.length - 1) c.classList.add("is-cursor");
+      }, 380 + n * 135);
+    });
+    later(() => {
+      popCells.forEach((c) => c.classList.remove("is-cursor"));
+      popOk?.classList.add("is-on");
+      popBtn?.classList.add("is-press");
+      later(() => popBtn?.classList.remove("is-press"), 420);
+    }, 380 + POP_CODE.length * 135 + 260);
+  };
+
+  const resetWifi = () => {
+    wifiRows.forEach((r) => r.classList.remove("is-sel"));
+    if (wifiPwd) wifiPwd.textContent = "";
+    wifiBtn?.classList.remove("is-press");
+  };
+
+  const animateWifi = () => {
+    later(() => wifiRows[0]?.classList.add("is-sel"), 950);
+    later(() => {
+      if (!wifiPwd) return;
+      for (let n = 1; n <= WIFI_PASS.length; n++) {
+        later(() => { wifiPwd.textContent = "•".repeat(n); }, (n - 1) * 85);
+      }
+    }, 1550);
+    later(() => {
+      wifiBtn?.classList.add("is-press");
+      later(() => wifiBtn?.classList.remove("is-press"), 460);
+    }, 1550 + WIFI_PASS.length * 85 + 320);
+  };
+
+  const setScreen = (i) => {
+    idx = i;
+    clearTimers();
+    setupScr.forEach((el, n) => el.classList.toggle("is-on", n === i));
     setupSteps.forEach((el, n) => {
       el.classList.toggle("is-active", n === i);
       el.setAttribute("aria-current", n === i ? "step" : "false");
     });
-    setupImgs.forEach((img, n) => img.classList.toggle("is-on", n === i));
     if (setupCap) {
       setupCap.style.opacity = "0";
-      setTimeout(() => {
-        setupCap.textContent = setupSteps[i].dataset.cap || "";
+      later(() => {
+        setupCap.textContent = setupSteps[i]?.dataset.cap || "";
         setupCap.style.opacity = "1";
-      }, 180);
+      }, 160);
     }
+    if (i === 1) { resetPop(); typePop(); }
+    if (i === 2) { resetWifi(); animateWifi(); }
+    scheduleNext();
   };
 
-  const stopAuto = () => {
-    userTook = true;
-    if (autoTimer) clearInterval(autoTimer);
-    autoTimer = null;
+  const scheduleNext = () => {
+    clearTimeout(autoTimer);
+    if (document.hidden) return;
+    autoTimer = setTimeout(() => setScreen((idx + 1) % setupScr.length), DUR[idx] || 4200);
   };
 
   setupSteps.forEach((el, i) => {
     el.tabIndex = 0;
     el.setAttribute("role", "button");
-    const go = () => {
-      stopAuto();
-      setShot(i);
+    const go = (e) => {
+      e.preventDefault();
+      setScreen(i);
     };
     el.addEventListener("click", go);
-    el.addEventListener("pointerenter", () => {
-      stopAuto();
-      setShot(i);
-    });
-    el.addEventListener("focus", go);
+    el.addEventListener("focus", () => setScreen(i));
     el.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" || e.key === " ") {
-        e.preventDefault();
-        go();
-      }
+      if (e.key === "Enter" || e.key === " ") go(e);
     });
   });
 
-  // İlk kareyi hazır tut; diğerleri bölüm görününce yüklensin.
-  const order = [0, 1, 2, 3, 4];
-  let autoIdx = 0;
-
-  const startAuto = () => {
-    if (userTook || autoTimer || document.hidden) return;
-    autoTimer = setInterval(() => {
-      autoIdx = (autoIdx + 1) % order.length;
-      setShot(order[autoIdx]);
-    }, 3800);
-  };
-
-  if (setupSection) {
-    const shotIO = new IntersectionObserver((entries) => {
+  // ekran görünür olunca animasyonları duraklat / devam et
+  if (setupDemo) {
+    const demoIO = new IntersectionObserver((entries) => {
       entries.forEach((e) => {
         if (e.isIntersecting) {
-          setupImgs.forEach((img) => { img.loading = "eager"; });
-          startAuto();
-        } else if (autoTimer) {
-          clearInterval(autoTimer);
+          setScreen(idx);
+        } else {
+          clearTimeout(autoTimer);
           autoTimer = null;
+          clearTimers();
         }
       });
-    }, { threshold: 0.25 });
-    shotIO.observe(setupSection);
+    }, { threshold: 0.15 });
+    demoIO.observe(setupDemo);
+  }
+
+  // telefon: yerdeyken ekranı yere bakar, sayfaya gelince kalkar
+  if (setupSection) {
+    const riseIO = new IntersectionObserver((entries) => {
+      entries.forEach((e) => {
+        setupDemo?.classList.toggle("is-live", e.isIntersecting && e.intersectionRatio > 0.25);
+      });
+    }, { threshold: [0, 0.25, 0.5] });
+    riseIO.observe(setupSection);
   }
 
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
-      if (autoTimer) clearInterval(autoTimer);
+      clearTimeout(autoTimer);
       autoTimer = null;
+      clearTimers();
+    } else {
+      scheduleNext();
     }
   });
+
+  setScreen(0);
+}
+
+/* ---------- GitHub commit penceresi ---------- */
+
+const gitBtn = document.getElementById("gitBtn");
+const gitPanel = document.getElementById("gitPanel");
+const gitClose = document.getElementById("gitClose");
+const gitDrag = document.getElementById("gitDrag");
+const commitList = document.getElementById("commitList");
+const commitCount = document.getElementById("commitCount");
+
+const COMMITS = [
+  ["5160711", "site: gerçek uygulama ekranları, 42 hata kaydı, üretim künyesi", "12 Ara"],
+  ["5c4ac5d", "site: etiketler yalnızca hover/focus ile görünsün, kadraj rötuşları", "12 Ara"],
+  ["6dba8a5", "site: bölüm kadrajları ve ışık dengesi iyileştirildi", "12 Ara"],
+  ["38cfb20", "sunucu adresi güncel LAN IP'ye alındı (192.168.1.103)", "12 Ara"],
+  ["6bef7b4", "site: 3D tanıtım sitesi (Three.js sahne, scroll koreografisi)", "12 Ara"],
+  ["f72a1c0", "doküman: hata kaydı ve ikon", "11 Ara"],
+  ["50ba234", "app: yanlış şifre tespiti, Bluetooth kapalı ekranı, Wi-Fi taraması", "11 Ara"],
+  ["dcb2a77", "firmware: PoP doğrulaması ve yanlış şifre sonrası kurulum modu", "11 Ara"],
+  ["56a223c", "firmware: BLE provisioning, PoP desteği, alarm önceliği", "11 Ara"],
+  ["e62ee8c", "Android boş proje şablonu", "11 Ara"],
+  ["2f5f83b", "v2.1.17", "11 Ara"],
+  ["5f66774", "feat: v2.1.17 HTTP sunucu mimarisi ve mesaj kuyruğu", "11 Ara"],
+  ["7bb201a", "sunucu eklendi", "11 Ara"],
+  ["39c6099", "feat: secrets.example.h eklendi", "10 Ara"],
+  ["668e821", "feat: unutma hatırlatıcısı, 1.5.38 güncellemesi", "07 Ara"],
+  ["178e95d", "feat: yorum satırları güncellendi", "07 Ara"],
+  ["0a4aaf3", "feat: ilk donanım denemeleri", "07 Ara"],
+  ["c635298", "first commit", "04 Ara"],
+];
+
+if (commitList && gitBtn && gitPanel) {
+  commitList.innerHTML = COMMITS.map(([h, m, d]) =>
+    `<li><code>${h}</code><span>${m}</span><time>${d}</time></li>`
+  ).join("");
+  if (commitCount) commitCount.textContent = String(COMMITS.length);
+
+  let open = false;
+  const setOpen = (v) => {
+    open = v;
+    gitPanel.hidden = !v;
+    gitBtn.setAttribute("aria-expanded", String(v));
+    if (v) gitClose?.focus({ preventScroll: true });
+  };
+
+  gitBtn.addEventListener("click", () => setOpen(!open));
+  gitClose?.addEventListener("click", () => {
+    setOpen(false);
+    gitBtn.focus({ preventScroll: true });
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && open) setOpen(false);
+  });
+  document.addEventListener("pointerdown", (e) => {
+    if (!open) return;
+    if (gitPanel.contains(e.target) || gitBtn.contains(e.target)) return;
+    setOpen(false);
+  });
+
+  // sürüklenebilir başlık
+  let drag = null;
+  gitDrag?.addEventListener("pointerdown", (e) => {
+    if (e.target.closest("a, button")) return;
+    const r = gitPanel.getBoundingClientRect();
+    drag = { x: e.clientX, y: e.clientY, left: r.left, top: r.top };
+    gitPanel.style.right = "auto";
+    gitPanel.style.left = r.left + "px";
+    gitPanel.style.top = r.top + "px";
+    gitDrag.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  });
+  gitDrag?.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    const w = gitPanel.offsetWidth;
+    const x = Math.max(6, Math.min(window.innerWidth - w - 6, drag.left + e.clientX - drag.x));
+    const y = Math.max(6, Math.min(window.innerHeight - 48, drag.top + e.clientY - drag.y));
+    gitPanel.style.left = x + "px";
+    gitPanel.style.top = y + "px";
+  });
+  const stopDrag = () => { drag = null; };
+  gitDrag?.addEventListener("pointerup", stopDrag);
+  gitDrag?.addEventListener("pointercancel", stopDrag);
+}
+
+/* ---------- Akan okuma çizgisi (rüzgâr) ---------- */
+
+const flowLine = document.getElementById("flowLine");
+if (flowLine) {
+  let queued = false;
+  const paint = () => {
+    queued = false;
+    const max = document.documentElement.scrollHeight - window.innerHeight;
+    const p = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
+    flowLine.style.width = (p * 100).toFixed(2) + "%";
+  };
+  window.addEventListener("scroll", () => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(paint);
+  }, { passive: true });
+  paint();
 }
 
 /* ---------- Grafikler ---------- */

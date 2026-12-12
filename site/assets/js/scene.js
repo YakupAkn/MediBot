@@ -583,292 +583,409 @@ export function createScene(canvas, labelEls = {}) {
     new THREE.MeshBasicMaterial({ map: brandTex, transparent: true, opacity: 0.5, depthWrite: false })
   );
   topBrand.rotation.x = -Math.PI / 2;
-  topBrand.rotation.z = Math.PI;
   topBrand.position.set(0, H / 2 + 0.002, -0.05);
   rig.add(topBrand);
 
   /* ---------- İç donanım ---------- */
 
+  // Gerçek pilot: delikli pertinaks (ön) + 4 bölmeli ilaç tepsisi (arka raf).
+  // Her parça zemine oturur. Ölçüler kasa iç hacmine göre (x ±1.645, y -1.095, z ±0.745).
+
   const inside = new THREE.Group();
   rig.add(inside);
 
+  const floorY = -H / 2 + T;            // -1.095 iç zemin
+  const deckY = floorY + 0.095;         // pertinaks üst yüzeyi
+  const pcbZ = 0.30;
+  const trayZ = -0.42;
+
+  /* --- iç zemin astarı --- */
+  const liner = new THREE.Mesh(
+    rounded(W - 2 * T - 0.03, 0.018, D - 2 * T - 0.03, 0.008, 2),
+    new THREE.MeshStandardMaterial({ color: 0x0b1114, roughness: 0.95, metalness: 0.04 })
+  );
+  liner.position.set(0, floorY + 0.009, 0);
+  liner.receiveShadow = true;
+  inside.add(liner);
+
+  /* --- pertinaks dokusu --- */
+  const pcbTex = canvasTex(1024, 384, (ctx, w, h) => {
+    ctx.fillStyle = "#0d3a28";
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = "rgba(34,130,86,0.18)";
+    for (let i = 0; i < 40; i++) {
+      ctx.fillRect(Math.random() * w, Math.random() * h, 50 + Math.random() * 130, 4 + Math.random() * 7);
+    }
+    ctx.strokeStyle = "rgba(196,158,78,0.5)";
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 24; i++) {
+      ctx.beginPath();
+      let x = Math.random() * w, y = Math.random() * h;
+      ctx.moveTo(x, y);
+      for (let k = 0; k < 3; k++) {
+        x += (Math.random() - 0.5) * 240;
+        y += (Math.random() - 0.5) * 80;
+        ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+    ctx.fillStyle = "rgba(222,196,124,0.9)";
+    for (let i = 0; i < 130; i++) {
+      ctx.beginPath();
+      ctx.arc(Math.random() * w, Math.random() * h, 2.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = "rgba(230,244,238,0.7)";
+    ctx.font = "600 26px 'IBM Plex Mono', monospace";
+    ctx.fillText("MEDIBOT  PILOT", 40, 54);
+    ctx.fillStyle = "rgba(230,244,238,0.4)";
+    ctx.font = "500 17px 'IBM Plex Mono', monospace";
+    ctx.fillText("ESP32-D0WD-V3   v2.1.21   REV.A", 40, 86);
+    ctx.fillText("+3V3   GND   GPIO4   GPIO5   GPIO18", 40, h - 30);
+  });
+
   const pcbMat = new THREE.MeshStandardMaterial({
-    color: 0x1f7f52, roughness: 0.5, metalness: 0.12, envMapIntensity: 0.7,
+    color: 0x3d8a63, roughness: 0.62, metalness: 0.08,
+    map: pcbTex, envMapIntensity: 0.5,
   });
   const goldMat = metal(COL.gold, 0.28, 1);
   const chipMat = new THREE.MeshStandardMaterial({ color: COL.black, roughness: 0.45, metalness: 0.35 });
-  const pcbY = -H / 2 + T + 0.05;
 
-  const pcb = new THREE.Mesh(rounded(2.74, 0.05, 1.2, 0.02, 2), pcbMat);
-  pcb.position.set(0, pcbY, -0.02);
+  const PCB_W = 2.92;
+  const PCB_D = 0.86;
+  const pcb = new THREE.Mesh(rounded(PCB_W, 0.05, PCB_D, 0.012, 2), pcbMat);
+  pcb.position.set(0, deckY - 0.025, pcbZ);
   pcb.castShadow = true;
   pcb.receiveShadow = true;
   inside.add(pcb);
 
-  // alt PCB destekleri
-  [[-1.1, -0.4], [1.1, -0.4], [-1.1, 0.4], [1.1, 0.4]].forEach(([x, z]) => {
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.05, 10), trimMat);
-    m.position.set(x, pcbY - 0.05, z - 0.05);
-    inside.add(m);
+  // montaj ayakları
+  const standMat = new THREE.MeshStandardMaterial({ color: 0x16232a, roughness: 0.6, metalness: 0.45 });
+  [[-1.36, pcbZ - 0.32], [1.36, pcbZ - 0.32], [-1.36, pcbZ + 0.32], [1.36, pcbZ + 0.32]].forEach(([x, z]) => {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.056, 0.07, 12), standMat);
+    post.position.set(x, deckY - 0.085, z);
+    inside.add(post);
+    const screw = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.012, 14), metal(0xbac6cb, 0.3, 1));
+    screw.position.set(x, deckY + 0.004, z);
+    inside.add(screw);
   });
 
-  // yollar (altın izler)
-  const traceMat = new THREE.MeshStandardMaterial({
-    color: 0xb9963f, roughness: 0.4, metalness: 1, emissive: 0x3a2a08, emissiveIntensity: 0.25,
-  });
-  for (let i = 0; i < 12; i++) {
-    const tl = 0.24 + Math.random() * 0.42;
-    const tr = new THREE.Mesh(new THREE.BoxGeometry(tl, 0.004, 0.012), traceMat);
-    tr.position.set(-1.1 + Math.random() * 2.0, pcbY + 0.027, -0.52 + Math.random() * 0.92);
-    inside.add(tr);
-  }
-  // yollar (kıvrımlı hissi için dikey parçalar)
-  for (let i = 0; i < 7; i++) {
-    const tr = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.004, 0.18), traceMat);
-    tr.position.set(-1.15 + Math.random() * 2.2, pcbY + 0.027, -0.45 + Math.random() * 0.8);
-    inside.add(tr);
-  }
-
-  // ESP32 kartı
+  /* --- ESP32 modülü --- */
   const esp = new THREE.Group();
-  esp.position.set(-0.62, pcbY + 0.03, 0.31);
+  esp.position.set(-0.86, deckY, pcbZ + 0.06);
   inside.add(esp);
 
-  const espBoard = new THREE.Mesh(rounded(1.16, 0.035, 0.56, 0.012, 2), new THREE.MeshStandardMaterial({
-    color: 0x132a33, roughness: 0.5, metalness: 0.3,
+  const espBoard = new THREE.Mesh(rounded(1.06, 0.03, 0.54, 0.012, 2), new THREE.MeshStandardMaterial({
+    color: 0x16303a, roughness: 0.5, metalness: 0.32,
   }));
-  espBoard.position.y = 0.018;
+  espBoard.position.y = 0.015;
   espBoard.castShadow = true;
   esp.add(espBoard);
 
-  const shield = new THREE.Mesh(rounded(0.62, 0.05, 0.42, 0.01, 2), metal(0xb9c4c9, 0.28, 1));
-  shield.position.set(-0.1, 0.062, 0);
+  const shield = new THREE.Mesh(rounded(0.58, 0.05, 0.4, 0.01, 2), metal(0xc2ccd1, 0.3, 1));
+  shield.position.set(-0.06, 0.055, 0);
   shield.castShadow = true;
   esp.add(shield);
-
-  const espChip = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.02, 0.2), chipMat);
-  espChip.position.set(-0.1, 0.09, 0);
-  esp.add(espChip);
+  const shieldRidge = new THREE.Mesh(rounded(0.18, 0.012, 0.13, 0.004, 1), metal(0x93a0a6, 0.35, 1));
+  shieldRidge.position.set(-0.06, 0.082, 0);
+  esp.add(shieldRidge);
 
   // anten izleri
-  for (let i = 0; i < 4; i++) {
-    const ant = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.006, 0.14), goldMat);
-    ant.position.set(0.28 + i * 0.045, 0.045, 0.06);
-    esp.add(ant);
+  for (let i = 0; i < 5; i++) {
+    const seg = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.006, 0.125), goldMat);
+    seg.position.set(0.29 + i * 0.026, 0.036, 0.05);
+    esp.add(seg);
   }
-
-  // pin başlıkları
+  // pinler
   for (let i = 0; i < 14; i++) {
     [-0.2, 0.2].forEach((z) => {
-      const pin = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.05, 0.022), goldMat);
-      pin.position.set(-0.56 + i * 0.085, 0.03, z);
+      const pin = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.046, 0.018), goldMat);
+      pin.position.set(-0.52 + i * 0.08, 0.022, z);
       esp.add(pin);
-      const base = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.035, 0.03), chipMat);
-      base.position.set(-0.56 + i * 0.085, 0.0, z);
-      esp.add(base);
+      const pad = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.018, 0.03), chipMat);
+      pad.position.set(-0.52 + i * 0.08, 0, z);
+      esp.add(pad);
     });
   }
-
-  // regülatör + butonlar
-  const reg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.04, 0.1), chipMat);
-  reg.position.set(0.42, 0.05, -0.16);
-  esp.add(reg);
-  const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.03, 12), metal(0xcfd8dc, 0.4, 0.8));
-  btn.position.set(0.42, 0.05, 0.16);
+  const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.026, 14), metal(0xd5dee2, 0.4, 0.7));
+  btn.position.set(-0.42, 0.042, 0.14);
   esp.add(btn);
+  const reg = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.03, 0.085), chipMat);
+  reg.position.set(0.4, 0.04, -0.14);
+  esp.add(reg);
 
-  // terminal blok
-  const term = new THREE.Mesh(rounded(0.42, 0.16, 0.3, 0.015, 2), new THREE.MeshStandardMaterial({
-    color: 0x1f6b45, roughness: 0.6, metalness: 0.2,
+  /* --- terminal blok --- */
+  const term = new THREE.Mesh(rounded(0.4, 0.13, 0.26, 0.014, 2), new THREE.MeshStandardMaterial({
+    color: 0x22744b, roughness: 0.65, metalness: 0.15,
   }));
-  term.position.set(1.02, pcbY + 0.08, -0.28);
+  term.position.set(0.45, deckY + 0.065, pcbZ + 0.3);
   term.castShadow = true;
   inside.add(term);
   for (let i = 0; i < 4; i++) {
-    const s = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.03, 10), metal(0xc8ced2, 0.35, 1));
-    s.position.set(0.87 + i * 0.1, pcbY + 0.165, -0.28);
-    inside.add(s);
+    const s2 = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.028, 10), metal(0xc8ced2, 0.35, 1));
+    s2.position.set(0.31 + i * 0.093, deckY + 0.135, pcbZ + 0.3);
+    inside.add(s2);
   }
 
-  // kondansatörler
-  [[0.42, -0.34, 0.045], [0.55, -0.34, 0.035], [0.3, 0.34, 0.04]].forEach(([x, z, r]) => {
-    const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.12, 14), new THREE.MeshStandardMaterial({
-      color: 0x1b2a33, roughness: 0.4, metalness: 0.6,
+  /* --- kondansatörler --- */
+  [[1.18, pcbZ - 0.1, 0.045, 0.12], [1.3, pcbZ + 0.03, 0.034, 0.09]].forEach(([x, z, r, hh]) => {
+    const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, hh, 16), new THREE.MeshStandardMaterial({
+      color: 0x1e2d36, roughness: 0.42, metalness: 0.55,
     }));
-    c.position.set(x, pcbY + 0.09, z);
+    c.position.set(x, deckY + hh / 2, z);
     c.castShadow = true;
     inside.add(c);
-    const top = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.006, 14), metal(0x8f9ba1, 0.3, 1));
-    top.position.set(x, pcbY + 0.153, z);
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.005, 16), metal(0x93a0a6, 0.3, 1));
+    top.position.set(x, deckY + hh + 0.003, z);
     inside.add(top);
   });
 
   /* --- buzzer --- */
   const buzzerG = new THREE.Group();
-  buzzerG.position.set(1.04, pcbY + 0.03, 0.34);
+  buzzerG.position.set(1.02, deckY, pcbZ + 0.02);
   inside.add(buzzerG);
-  const buzzerBody = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.14, 28), new THREE.MeshStandardMaterial({
-    color: 0x0b0e11, roughness: 0.55, metalness: 0.25,
+  const buzzerBody = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.125, 30), new THREE.MeshStandardMaterial({
+    color: 0x0d1215, roughness: 0.5, metalness: 0.3,
   }));
-  buzzerBody.position.y = 0.07;
+  buzzerBody.position.y = 0.072;
   buzzerBody.castShadow = true;
   buzzerG.add(buzzerBody);
-  const buzzerTop = new THREE.Mesh(new THREE.CylinderGeometry(0.172, 0.172, 0.012, 28), new THREE.MeshStandardMaterial({
-    color: 0x05080a, roughness: 0.8, metalness: 0.1,
+  const buzzerTop = new THREE.Mesh(new THREE.CylinderGeometry(0.161, 0.161, 0.012, 30), new THREE.MeshStandardMaterial({
+    color: 0x05080a, roughness: 0.75, metalness: 0.15,
   }));
-  buzzerTop.position.y = 0.145;
+  buzzerTop.position.y = 0.14;
   buzzerG.add(buzzerTop);
-  const hole = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.016, 16), new THREE.MeshBasicMaterial({ color: 0x000000 }));
-  hole.position.y = 0.147;
-  buzzerG.add(hole);
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const hole = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.013, 8), new THREE.MeshBasicMaterial({ color: 0x020405 }));
+    hole.position.set(Math.cos(a) * 0.095, 0.145, Math.sin(a) * 0.095);
+    buzzerG.add(hole);
+  }
+  const holeC = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.013, 12), new THREE.MeshBasicMaterial({ color: 0x020405 }));
+  holeC.position.y = 0.145;
+  buzzerG.add(holeC);
 
   /* --- LDR --- */
   const ldrG = new THREE.Group();
-  ldrG.position.set(-1.18, pcbY + 0.03, 0.05);
+  ldrG.position.set(-1.3, deckY, pcbZ - 0.2);
   inside.add(ldrG);
-  const ldrBase = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.02, 16), new THREE.MeshStandardMaterial({
+  const ldrBase = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.016, 16), new THREE.MeshStandardMaterial({
     color: 0xe8e2cf, roughness: 0.7,
   }));
-  ldrBase.position.y = 0.01;
+  ldrBase.position.y = 0.008;
   ldrG.add(ldrBase);
   const ldrDomeMat = new THREE.MeshStandardMaterial({
-    color: 0xff8f5a, roughness: 0.08, metalness: 0,
-    emissive: 0xff7a3a, emissiveIntensity: 0.25, transparent: true, opacity: 0.95,
+    color: 0xff9b6a, roughness: 0.16, metalness: 0,
+    emissive: 0xff6a2a, emissiveIntensity: 0.4, transparent: true, opacity: 0.94,
   });
-  const ldrDome = new THREE.Mesh(new THREE.SphereGeometry(0.055, 20, 14, 0, Math.PI * 2, 0, Math.PI / 2), ldrDomeMat);
-  ldrDome.position.y = 0.02;
+  const ldrDome = new THREE.Mesh(new THREE.SphereGeometry(0.052, 22, 14, 0, Math.PI * 2, 0, Math.PI / 2), ldrDomeMat);
+  ldrDome.position.y = 0.016;
   ldrG.add(ldrDome);
-  const zig = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.004, 6, 20), goldMat);
+  const zig = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.0032, 6, 22), goldMat);
   zig.rotation.x = Math.PI / 2;
-  zig.position.y = 0.012;
+  zig.position.y = 0.011;
   ldrG.add(zig);
-  [-0.02, 0.02].forEach((x) => {
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.05, 6), goldMat);
-    leg.position.set(x, -0.005, 0.03);
-    ldrG.add(leg);
-  });
 
   /* --- LED'ler --- */
   const ledBlueMat = new THREE.MeshStandardMaterial({
-    color: 0x2a7dff, emissive: COL.blue, emissiveIntensity: 2.4, roughness: 0.2, metalness: 0.1,
+    color: 0x4aa8ff, emissive: COL.blue, emissiveIntensity: 2.4, roughness: 0.2, metalness: 0.1,
   });
   const ledRedMat = new THREE.MeshStandardMaterial({
     color: 0xff3b4d, emissive: COL.red, emissiveIntensity: 2.2, roughness: 0.2, metalness: 0.1,
   });
-
   function led(x, z, mat) {
     const g = new THREE.Group();
-    g.position.set(x, pcbY + 0.03, z);
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.03, 14), new THREE.MeshStandardMaterial({
+    g.position.set(x, deckY, z);
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.024, 14), new THREE.MeshStandardMaterial({
       color: 0x111a1f, roughness: 0.7,
     }));
-    base.position.y = 0.015;
+    base.position.y = 0.012;
     g.add(base);
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.036, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), mat);
-    dome.position.y = 0.03;
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.032, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), mat);
+    dome.position.y = 0.024;
     g.add(dome);
     inside.add(g);
     return dome;
   }
-  const ledB = led(-0.28, 0.34, ledBlueMat);
-  const ledR = led(-0.1, 0.34, ledRedMat);
+  const ledB = led(-0.2, pcbZ + 0.3, ledBlueMat);
+  const ledR = led(0.02, pcbZ + 0.3, ledRedMat);
 
-  const ledLightB = new THREE.PointLight(COL.blue, 0.0, 0.85, 2);
-  ledLightB.position.set(-0.28, pcbY + 0.1, 0.34);
+  const ledLightB = new THREE.PointLight(COL.blue, 0.0, 0.7, 2);
+  ledLightB.position.set(-0.2, deckY + 0.08, pcbZ + 0.3);
   inside.add(ledLightB);
-  const ledLightR = new THREE.PointLight(COL.red, 0.0, 0.8, 2);
-  ledLightR.position.set(-0.1, pcbY + 0.1, 0.34);
+  const ledLightR = new THREE.PointLight(COL.red, 0.0, 0.65, 2);
+  ledLightR.position.set(0.02, deckY + 0.08, pcbZ + 0.3);
   inside.add(ledLightR);
 
+  /* --- ilaç tepsisi (arka, 4 bölme) --- */
+  const tray = new THREE.Group();
+  tray.position.set(0, floorY + 0.012, trayZ);
+  inside.add(tray);
+
+  const trayW = 2.92, trayD = 0.6, wallH = 0.16;
+  const trayMat = new THREE.MeshStandardMaterial({ color: 0xa8b7bc, roughness: 0.52, metalness: 0.1 });
+  const trayBase = new THREE.Mesh(rounded(trayW, 0.026, trayD, 0.012, 2), trayMat);
+  trayBase.position.y = 0.013;
+  trayBase.castShadow = true;
+  trayBase.receiveShadow = true;
+  tray.add(trayBase);
+
+  // dış duvarlar
+  [[trayW, 0.024, 0, trayD / 2], [trayW, 0.024, 0, -trayD / 2]].forEach(([a, b, x, z]) => {
+    const wll = new THREE.Mesh(rounded(a, wallH, b, 0.008, 2), trayMat);
+    wll.position.set(x, wallH / 2, z);
+    wll.castShadow = true;
+    tray.add(wll);
+  });
+  [[0.024, trayD, trayW / 2], [0.024, trayD, -trayW / 2]].forEach(([a, b, x]) => {
+    const wll = new THREE.Mesh(rounded(a, wallH, b, 0.008, 2), trayMat);
+    wll.position.set(x, wallH / 2, 0);
+    wll.castShadow = true;
+    tray.add(wll);
+  });
+
+  // bölmeler + etiketler + haplar
+  const bayW = trayW / 4;
+  const labelCanvas = (n) => {
+    const c = document.createElement("canvas");
+    c.width = 192; c.height = 96;
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = "rgba(8,16,20,0.92)";
+    ctx.fillRect(0, 0, 192, 96);
+    ctx.fillStyle = "#8ff5e0";
+    ctx.font = "700 56px 'IBM Plex Mono', monospace";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(String(n).padStart(2, "0"), 96, 52);
+    ctx.strokeStyle = "rgba(63,240,196,0.45)";
+    ctx.lineWidth = 5;
+    ctx.strokeRect(2, 2, 188, 92);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  };
+
+  const pillMats = [
+    new THREE.MeshStandardMaterial({ color: 0xf4ecdc, roughness: 0.5 }),
+    new THREE.MeshStandardMaterial({ color: 0xe7b7bd, roughness: 0.5 }),
+    new THREE.MeshStandardMaterial({ color: 0xbdd1ea, roughness: 0.5 }),
+  ];
+  const pillGeo = new THREE.CapsuleGeometry(0.024, 0.038, 4, 10);
+
+  for (let c = 0; c < 4; c++) {
+    const cx = -trayW / 2 + bayW * (c + 0.5);
+    if (c > 0) {
+      const wll = new THREE.Mesh(rounded(0.02, wallH - 0.016, trayD - 0.02, 0.006, 2), trayMat);
+      wll.position.set(-trayW / 2 + bayW * c, (wallH - 0.016) / 2, 0);
+      wll.castShadow = true;
+      tray.add(wll);
+    }
+    // etiket ön duvarda
+    const lab = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.15, 0.075),
+      new THREE.MeshBasicMaterial({ map: labelCanvas(c + 1), transparent: true })
+    );
+    lab.position.set(cx, 0.075, trayD / 2 + 0.001);
+    tray.add(lab);
+
+    // haplar
+    const n = 4 + (c % 2);
+    for (let q = 0; q < n; q++) {
+      const pill = new THREE.Mesh(pillGeo, pillMats[(c + q) % 3]);
+      pill.rotation.set(Math.PI / 2, (q * 1.7) % Math.PI, Math.PI / 2 + ((q % 3) - 1) * 0.2);
+      pill.position.set(
+        cx + ((q % 3) - 1) * 0.09 + ((c % 2) ? 0.025 : -0.02),
+        0.042,
+        -0.13 + Math.floor(q / 3) * 0.16 + ((q % 2) ? 0.02 : -0.02)
+      );
+      pill.castShadow = true;
+      tray.add(pill);
+    }
+
+    // yarı saydam kapak
+    const lid = new THREE.Mesh(
+      rounded(bayW - 0.03, 0.012, trayD - 0.03, 0.005, 2),
+      new THREE.MeshStandardMaterial({
+        color: 0xd2f2ea, roughness: 0.12, metalness: 0.0,
+        transparent: true, opacity: 0.15, depthWrite: false,
+      })
+    );
+    lid.position.set(cx, wallH - 0.012, 0);
+    tray.add(lid);
+  }
+
+  // tepsi tutamağı
+  const handle = new THREE.Mesh(rounded(0.46, 0.026, 0.055, 0.01, 2), new THREE.MeshStandardMaterial({
+    color: 0x63747a, roughness: 0.5, metalness: 0.5,
+  }));
+  handle.position.set(0, wallH + 0.01, trayD / 2 - 0.03);
+  tray.add(handle);
+
+  /* --- pil yuvası (sağ ön) --- */
+  const batt = new THREE.Group();
+  batt.position.set(1.3, deckY, pcbZ + 0.24);
+  inside.add(batt);
+  const battBody = new THREE.Mesh(rounded(0.34, 0.09, 0.24, 0.014, 2), new THREE.MeshStandardMaterial({
+    color: 0x1a272e, roughness: 0.55, metalness: 0.3,
+  }));
+  battBody.position.y = 0.045;
+  battBody.castShadow = true;
+  batt.add(battBody);
+  const battCell = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.2, 16), new THREE.MeshStandardMaterial({
+    color: 0x33444c, roughness: 0.35, metalness: 0.6,
+  }));
+  battCell.rotation.z = Math.PI / 2;
+  battCell.position.y = 0.105;
+  batt.add(battCell);
+
   /* --- kablolar --- */
-  function wire(points, color, radius = 0.013) {
-    const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)));
-    const geo = new THREE.TubeGeometry(curve, 40, radius, 6, false);
+  function wire(points, color, radius = 0.011) {
+    const curve = new THREE.CatmullRomCurve3(points.map((pt) => new THREE.Vector3(...pt)));
+    const geo = new THREE.TubeGeometry(curve, 44, radius, 6, false);
     const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
-      color: new THREE.Color(color).multiplyScalar(0.62),
-      roughness: 0.78, metalness: 0.04, envMapIntensity: 0.22,
+      color: new THREE.Color(color).multiplyScalar(0.8),
+      roughness: 0.72, metalness: 0.05, envMapIntensity: 0.22,
     }));
     m.castShadow = true;
     inside.add(m);
     return m;
   }
+  const wy = deckY + 0.012;
+  wire([[-1.34, wy, pcbZ - 0.26], [-1.5, wy + 0.03, 0.02], [-1.46, wy + 0.05, -0.3], [-1.2, wy + 0.03, -0.42], [-1.02, wy + 0.01, -0.5]], 0xe05c5c, 0.011);
+  wire([[-1.32, wy, pcbZ - 0.24], [-1.47, wy + 0.02, 0.04], [-1.43, wy + 0.035, -0.28], [-1.18, wy + 0.02, -0.4], [-1.0, wy + 0.01, -0.48]], 0x232b2f, 0.011);
+  wire([[-1.3, wy, pcbZ - 0.22], [-1.44, wy + 0.015, 0.06], [-1.4, wy + 0.02, -0.26], [-1.16, wy + 0.02, -0.38], [-0.98, wy + 0.01, -0.47]], 0xe4c552, 0.009);
+  wire([[0.9, wy, pcbZ - 0.05], [1.08, wy + 0.02, -0.12], [1.06, wy + 0.02, pcbZ + 0.02], [1.02, wy + 0.01, pcbZ + 0.12]], 0x3ff0c4, 0.009);
+  wire([[0.3, wy, pcbZ + 0.2], [0.6, wy + 0.03, pcbZ + 0.28], [1.0, wy + 0.02, pcbZ + 0.3], [1.22, wy + 0.01, pcbZ + 0.26]], 0xff8a3d, 0.009);
 
-  const wireBaseY = pcbY + 0.03;
-  wire([[-1.25, wireBaseY, 0.35], [-1.38, 0.1, 0.45], [-1.3, 0.55, 0.55], [-0.95, 0.85, 0.62], [-0.7, 0.92, 0.6]], COL.wire[0], 0.014);
-  wire([[-1.2, wireBaseY, 0.32], [-1.34, 0.05, 0.4], [-1.26, 0.5, 0.5], [-0.9, 0.8, 0.58], [-0.68, 0.86, 0.58]], COL.wire[1], 0.014);
-  wire([[-1.15, wireBaseY, 0.3], [-1.3, 0.0, 0.35], [-1.22, 0.45, 0.46], [-0.85, 0.75, 0.55], [-0.66, 0.8, 0.55]], COL.wire[2], 0.012);
-  wire([[1.2, wireBaseY, -0.35], [1.42, 0.15, -0.4], [1.38, 0.6, -0.2], [1.1, 0.85, 0.15], [0.75, 0.9, 0.42]], COL.wire[3], 0.013);
-  wire([[1.16, wireBaseY, -0.3], [1.38, 0.1, -0.34], [1.32, 0.55, -0.16], [1.02, 0.8, 0.2], [0.72, 0.85, 0.45]], COL.wire[4], 0.012);
+  /* --- iç aydınlatma şeridi (üst iç kenar) --- */
+  const innerStrip = new THREE.Mesh(
+    new THREE.BoxGeometry(2.7, 0.016, 0.028),
+    new THREE.MeshStandardMaterial({
+      color: 0xe6f7ff, emissive: 0xd2f0ff, emissiveIntensity: 1.5, roughness: 0.4,
+    })
+  );
+  innerStrip.position.set(0, H / 2 - T - 0.03, D / 2 - T - 0.05);
+  rig.add(innerStrip);
 
-  /* --- sensör kapağı (LDR'yi görecek delik) --- */
-  // (kapak kapalıyken içeride kalır; açıkken görünür)
-
-  /* --- ilaç tepsisi (kutunun gerçek amacı) --- */
-  const tray = new THREE.Group();
-  tray.position.set(0.10, pcbY + 0.22, -0.32);
-  tray.scale.setScalar(0.88);
-  inside.add(tray);
-
-  const trayMat = new THREE.MeshStandardMaterial({
-    color: 0x93a4aa, roughness: 0.62, metalness: 0.05,
-  });
-  const trayBase = new THREE.Mesh(rounded(2.02, 0.04, 0.82, 0.02, 2), trayMat);
-  trayBase.castShadow = true;
-  trayBase.receiveShadow = true;
-  tray.add(trayBase);
-
-  // 4 bölme duvarı
-  for (let i = 0; i < 5; i++) {
-    const wall = new THREE.Mesh(rounded(0.02, 0.12, 0.8, 0.008, 2), trayMat);
-    wall.position.set(-1.0 + i * 0.5, 0.075, 0);
-    wall.castShadow = true;
-    tray.add(wall);
-  }
-  // etiket şeritleri
-  const labelStripMat = new THREE.MeshStandardMaterial({ color: 0x6b7c83, roughness: 0.8 });
-  const labelStrip = new THREE.Mesh(rounded(1.98, 0.02, 0.13, 0.01, 2), labelStripMat);
-  labelStrip.position.set(0, 0.115, 0.33);
-  tray.add(labelStrip);
-
-  // haplar
-  const pillMats = [
-    new THREE.MeshStandardMaterial({ color: 0xe8ddc8, roughness: 0.55 }),
-    new THREE.MeshStandardMaterial({ color: 0xd9aab2, roughness: 0.55 }),
-    new THREE.MeshStandardMaterial({ color: 0xa9bedd, roughness: 0.55 }),
-  ];
-  for (let c = 0; c < 4; c++) {
-    const cx = -0.75 + c * 0.5;
-    const n = 3 + ((c * 7) % 3);
-    for (let p = 0; p < n; p++) {
-      const pill = new THREE.Mesh(new THREE.CapsuleGeometry(0.032, 0.05, 4, 10), pillMats[(c + p) % 3]);
-      pill.rotation.set(Math.PI / 2, Math.random() * 3, Math.PI / 2 + (Math.random() - 0.5) * 0.4);
-      pill.position.set(
-        cx + (Math.random() - 0.5) * 0.26,
-        0.06,
-        -0.14 + (Math.random() - 0.5) * 0.3
-      );
-      pill.castShadow = true;
-      tray.add(pill);
+  // kapak malzemeleri (cutaway'de yumuşakça kaybolsun)
+  const doorMats = [];
+  door.traverse((o) => {
+    if (o.isMesh && o.material && !Array.isArray(o.material)) {
+      o.material = o.material.clone();
+      o.material.userData.baseOpacity = o.material.opacity ?? 1;
+      doorMats.push(o.material);
     }
-  }
-
-  /* --- güç / pil yuvası --- */
-  const batt = new THREE.Mesh(rounded(0.62, 0.16, 0.34, 0.02, 2), new THREE.MeshStandardMaterial({
-    color: 0x1b2a33, roughness: 0.55, metalness: 0.3,
-  }));
-  batt.position.set(1.0, pcbY + 0.13, 0.3);
-  batt.castShadow = true;
-  inside.add(batt);
-  const battLabel = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.02, 0.14), new THREE.MeshStandardMaterial({
-    color: 0x2f8f66, roughness: 0.6,
-  }));
-  battLabel.position.set(1.0, pcbY + 0.215, 0.3);
-  inside.add(battLabel);
+  });
 
   /* --- iç aydınlatma (kapak açılınca içeri ışık) --- */
   const innerLight = new THREE.PointLight(0xd8f3ff, 0, 6.5, 1.6);
   innerLight.position.set(0.0, 0.42, 0.75);
   rig.add(innerLight);
+
+  // önden içeri dolgu (gölgede kalan pertinaksı açar)
+  const innerFill = new THREE.PointLight(0xdff2ff, 0, 4.2, 1.5);
+  innerFill.position.set(0.1, 0.2, 1.6);
+  rig.add(innerFill);
 
   // tepeden içeri vuran ana dolgu
   const innerSpot = new THREE.SpotLight(0xeaf7ff, 0, 7.5, Math.PI * 0.42, 0.55, 1.2);
@@ -919,13 +1036,12 @@ export function createScene(canvas, labelEls = {}) {
     leds: new THREE.Object3D(),
     ldr: new THREE.Object3D(),
   };
-  anchors.esp32.position.set(-0.62, pcbY + 0.48, 0.31);
-  // LCD etiketi kapağa bağlı — ama kapak açılınca ekranın arkasına düşmesin diye
-  // menteşe üstünde sabit bir noktaya bağlıyoruz.
+  anchors.esp32.position.set(-0.86, deckY + 0.3, pcbZ + 0.06);
+  // LCD etiketi kapağa bağlı — cutaway'de kapak kaybolduğu için menteşe üstünde sabit.
   anchors.lcd.position.set(0.02, H / 2 - 0.10, D / 2 + 0.02);
-  anchors.buzzer.position.set(1.04, pcbY + 0.58, 0.34);
-  anchors.leds.position.set(-0.19, pcbY + 0.26, 0.34);
-  anchors.ldr.position.set(-1.18, pcbY + 0.3, 0.05);
+  anchors.buzzer.position.set(1.02, deckY + 0.32, pcbZ + 0.02);
+  anchors.leds.position.set(-0.09, deckY + 0.2, pcbZ + 0.3);
+  anchors.ldr.position.set(-1.3, deckY + 0.18, pcbZ - 0.2);
   Object.entries(anchors).forEach(([k, a]) => {
     (k === "lcd" ? rig : inside).add(a);
   });
@@ -972,9 +1088,9 @@ export function createScene(canvas, labelEls = {}) {
       yaw: 0.78, pitch: 0.24, dist: 18.5, cx: 0.58, cy: 0.24, lift: 0.02,
       rotY: -0.52, door: 0.02, phone: 0, glow: 0.42, mdist: 0.76, mcy: 0.52, show: 1,
     },
-    { // 2 · inside — liste sağda, açık kutu solda (hafif tepeden)
-      yaw: 0.24, pitch: 0.36, dist: 8.6, cx: -0.34, cy: -0.02, lift: 0,
-      rotY: 0.18, door: 1, phone: 0, glow: 0.5, mdist: 1.38, mcy: 0.54, show: 1,
+    { // 2 · inside — cutaway: kapak yok, iç donanım tam kadrajda
+      yaw: 0.30, pitch: 0.52, dist: 7.6, cx: -0.33, cy: 0.03, lift: 0,
+      rotY: 0.16, door: 1, cut: 1, phone: 0, glow: 0.42, mdist: 1.32, mcy: 0.56, show: 1,
     },
     { // 3 · setup — gerçek uygulama ekranı sağda; 3D sahne sadece ambiyans
       yaw: 0.44, pitch: 0.10, dist: 10.4, cx: 0.10, cy: 0.0, lift: 0,
@@ -1026,7 +1142,10 @@ export function createScene(canvas, labelEls = {}) {
       .addScaledVector(_right, -cx * halfW)
       .addScaledVector(_up, -cy * halfH);
 
-    return { pos, target, fov, rotY: k.rotY, door: k.door, phone: k.phone, glow: k.glow, lift: k.lift, show: k.show ?? 1 };
+    return {
+      pos, target, fov, rotY: k.rotY, door: k.door, cut: k.cut || 0, phone: k.phone,
+      glow: k.glow, lift: k.lift, show: k.show ?? 1,
+    };
   }
 
   const smooth = (a, b, x) => {
@@ -1050,7 +1169,7 @@ export function createScene(canvas, labelEls = {}) {
       const r = camFromKey(k, aspect);
       return {
         pos: r.pos, target: r.target, fov: r.fov, rotY: r.rotY,
-        door: r.door, phone: r.phone, glow: r.glow, lift: r.lift, show: r.show,
+        door: r.door, cut: r.cut, phone: r.phone, glow: r.glow, lift: r.lift, show: r.show,
       };
     });
   }
@@ -1069,6 +1188,8 @@ export function createScene(canvas, labelEls = {}) {
   let phoneScale = 0.001;
   let rigShow = 1;
   let doorAngle = 0;
+  let doorFade = 0;
+  let lastDOp = 1;
   let glow = 0.45;
 
   function setProgress(p) {
@@ -1246,6 +1367,7 @@ export function createScene(canvas, labelEls = {}) {
     const target = _target.lerpVectors(A.target, B.target, e);
     const rot = (A.rotY + (B.rotY - A.rotY) * e);
     const doorTarget = A.door + (B.door - A.door) * e;
+    const cutTarget = A.cut + (B.cut - A.cut) * e;
     const phoneTarget = A.phone + (B.phone - A.phone) * e;
     const glowTarget = A.glow + (B.glow - A.glow) * e;
     const lift = A.lift + (B.lift - A.lift) * e;
@@ -1291,6 +1413,22 @@ export function createScene(canvas, labelEls = {}) {
     doorAngle += (doorTarget * 1.86 - doorAngle) * (1 - Math.exp(-dt * 5.2));
     door.rotation.x = doorAngle;
 
+    // cutaway: kapak malzemeleri yumuşakça silinir (iç donanım açığa çıkar)
+    doorFade += (cutTarget - doorFade) * (1 - Math.exp(-dt * 4.2));
+    const dOp = Math.max(0, 1 - doorFade);
+    if (Math.abs(dOp - lastDOp) > 0.004) {
+      lastDOp = dOp;
+      door.visible = dOp > 0.02;
+      for (let mi = 0; mi < doorMats.length; mi++) {
+        const m = doorMats[mi];
+        const base = m.userData.baseOpacity;
+        m.transparent = dOp < 0.985 || base < 1;
+        m.opacity = base * dOp;
+        m.depthWrite = dOp > 0.85 && base > 0.9;
+      }
+    }
+
+    window.__dbg = { cutTarget, doorFade, dOp, nMat: doorMats.length, tSmooth, A: i };
     // telefon
     phoneScale += (phoneTarget - phoneScale) * (1 - Math.exp(-dt * 5));
     phone.scale.setScalar(Math.max(0.001, phoneScale * 0.74));
@@ -1306,9 +1444,11 @@ export function createScene(canvas, labelEls = {}) {
     stripMat.emissiveIntensity = 1.2 + breathe * 0.7;
     lcdMat.emissiveIntensity = 1.05 + breathe * 0.12;
 
-    // iç aydınlatma: kapak açıldıkça yükselir
-    innerLight.intensity = doorOpen * 4.6;
-    innerSpot.intensity = doorOpen * 7.0;
+    // iç aydınlatma: kapak açıldıkça / cutaway'de yükselir
+    const openAmt = Math.max(doorOpen, doorFade);
+    innerLight.intensity = openAmt * 6.2;
+    innerSpot.intensity = openAmt * 9.0;
+    innerFill.intensity = openAmt * 2.6;
 
     // bloom şiddeti bölüme göre
     if (bloom) {
