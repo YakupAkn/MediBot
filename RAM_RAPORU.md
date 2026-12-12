@@ -76,3 +76,42 @@ Toplam potansiyel kazanç: **~6,4 GB** → boş RAM ~7 GB'a çıkar.
 - Intel SUR servisini devre dışı bırakma (yönetici gerekir)
 - `system31` ve `JARVIS HUD` Run kayıtlarını silme (yönetici gerekir)
 - Brave sekmelerine dokunmam (senin işin)
+
+## 5) Uygulanan temizlik (12 Aralık 2026, 22:5x)
+
+| Grup | Süreç | Kazanç | Kalıcı mı? |
+|---|---:|---:|---|
+| Java daemon (Gradle + Kotlin) | 2 | **2.459 MB** | ✅ Evet (derleme başlayınca geri gelir) |
+| Steam + steamwebhelper | 9 | **644 MB** | ✅ Evet (Steam'i sen açmadıkça) |
+| Edge tarayıcı penceresi | 11 | **596 MB** | ✅ Evet |
+| Intel telemetri (esrv_svc, SurSvc) | 3 | 415 MB | ⚠️ Servis kendini geri açar — kalıcı kapatmak için yönetici gerekir |
+| Windows SearchHost + WebView2 | 7 | 385 MB | ⚠️ Windows geri açar |
+| LiveCaptions | 0 | — | Zaten kapalıydı |
+
+**Sonuç: boş RAM 1,08 GB → 5,49 GB (+4,4 GB).**
+
+Kalıcı kapatma (yönetici PowerShell):
+```
+sc.exe config ESRV_SVC_QUEENCREEK start= disabled
+sc.exe stop ESRV_SVC_QUEENCREEK
+```
+
+## 6) İkinci tur (istenen sonlandırmalar)
+
+| Hedef | Durum |
+|---|---|
+| Java / Gradle / Kotlin daemon | ✅ Yok — tekrar açılmadı |
+| Steam + steamwebhelper | ✅ Yok |
+| Edge tarayıcı (msedge) | ✅ Yok |
+| LiveCaptions | ✅ Kapalı |
+| Edge WebView2 + SearchHost | 🔁 Kapatıldı, **Windows geri açıyor** (arama/widget servisi) |
+| Intel SUR (esrv_svc + SurSvc, ~350 MB) | ❌ **Yönetici olmadan kapatılamıyor** (Erişim engellendi) |
+
+Durum: **dolu ~10,4 GB / boş ~5,3 GB**. Kalan büyük kalemler: Brave (8 sekme, ~1,8 GB), svchost (~1,4 GB), OpenCode (~1,7 GB), Windows korumalı servisler.
+
+Intel SUR'u kalıcı kapatmak için **yönetici PowerShell**'de:
+```powershell
+sc.exe config ESRV_SVC_QUEENCREEK start= disabled
+sc.exe stop ESRV_SVC_QUEENCREEK
+```
+Bu ~350 MB'ı kalıcı olarak kazandırır; Edge WebView2/SearchHost ise Windows'un parçası olduğu için her seferinde geri gelir, kapatılması önerilmez.
