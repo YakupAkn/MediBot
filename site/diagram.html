@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>MediBot · Sistem Akışı</title>
+<meta name="description" content="MediBot sistem mimarisi: kullanıcı, Telegram Bot API, sunucu ve ESP32 arasındaki veri akışı ve örnek senaryolar." />
+<meta name="theme-color" content="#05080c" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23070f13'/%3E%3Cpath d='M16 8v16M8 16h16' stroke='%233ff0c4' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --bg:#05080c; --panel:#0b1317; --panel2:#0e181d;
+    --line:#1c2b32; --line2:#26383f;
+    --ink:#eaf3f6; --muted:#93a8b0; --faint:#6b8088;
+    --teal:#3ff0c4; --indigo:#8ba6ff; --amber:#ffb56b; --red:#ff6b7a;
+    --mono:"IBM Plex Mono", ui-monospace, "Cascadia Mono", monospace;
+    --sans:"Sora", system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  *{box-sizing:border-box}
+  html{color-scheme:dark;scroll-behavior:smooth}
+  body{
+    margin:0;font:16px/1.55 var(--sans);color:var(--ink);
+    background:
+      radial-gradient(1000px 620px at 12% -8%, rgba(63,240,196,.08), transparent 60%),
+      radial-gradient(760px 520px at 92% 4%, rgba(123,147,255,.07), transparent 62%),
+      var(--bg);
+    min-height:100vh;
+  }
+  a{color:var(--teal);text-decoration:none}
+
+  .nav{
+    position:sticky;top:0;z-index:20;
+    display:flex;align-items:center;gap:16px;
+    padding:14px 26px;
+    background:rgba(5,8,12,.78);backdrop-filter:blur(14px);
+    border-bottom:1px solid rgba(30,44,51,.7);
+  }
+  .brand{display:flex;align-items:center;gap:10px;font-weight:600;color:var(--ink);letter-spacing:.1px}
+  .brand svg{width:30px;height:30px}
+  .nav__links{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+  .nav__links a{
+    color:var(--muted);font-size:12.5px;padding:7px 12px;border-radius:999px;
+    border:1px solid transparent;
+  }
+  .nav__links a:hover{color:var(--ink);border-color:var(--line2)}
+  .nav__links a.is-on{color:var(--ink);border-color:var(--line2);background:rgba(255,255,255,.02)}
+
+  .wrap{max-width:1480px;margin:0 auto;padding:30px 26px 54px}
+  .head{max-width:780px;margin-bottom:22px}
+  .eyebrow{
+    font:500 11px/1.2 var(--mono);letter-spacing:.18em;text-transform:uppercase;
+    color:var(--teal);margin:0 0 10px;display:flex;align-items:center;gap:8px;
+  }
+  .eyebrow::before{content:"";width:22px;height:1px;background:linear-gradient(90deg,var(--teal),transparent)}
+  h1{margin:0;font-size:clamp(28px,4vw,44px);line-height:1.12;letter-spacing:-.025em;font-weight:600}
+  .sub{margin:12px 0 0;color:var(--muted);font-size:14.5px;max-width:660px}
+
+  .layout{display:grid;grid-template-columns:minmax(0,1fr) 372px;gap:18px;align-items:start}
+  .stage{
+    position:relative;border:1px solid var(--line);border-radius:20px;
+    background:
+      radial-gradient(700px 340px at 30% 10%, rgba(63,240,196,.05), transparent 70%),
+      linear-gradient(180deg, rgba(13,22,27,.85), rgba(8,14,18,.9));
+    padding:8px 8px 4px;overflow-x:auto;
+  }
+  .stage svg{display:block;width:100%;min-width:620px;height:auto}
+
+  .side{display:grid;gap:14px}
+  .card{
+    border:1px solid var(--line);border-radius:18px;background:rgba(11,19,23,.82);
+    padding:16px 16px 14px;
+  }
+  .card h2{margin:0;font-size:13.5px;font-weight:600;letter-spacing:.01em}
+  .card p.note{margin:6px 0 0;color:var(--faint);font-size:11.5px}
+
+  .scen{display:grid;gap:8px;margin-top:12px}
+  .scen button{
+    text-align:left;cursor:pointer;width:100%;
+    display:grid;grid-template-columns:26px 1fr;gap:10px;align-items:start;
+    padding:11px 12px;border-radius:12px;
+    border:1px solid var(--line);background:rgba(255,255,255,.018);
+    color:var(--muted);font:inherit;transition:border-color .18s,background .18s,color .18s;
+  }
+  .scen button:hover{border-color:var(--line2);color:var(--ink)}
+  .scen button .n{
+    width:24px;height:24px;border-radius:7px;display:grid;place-items:center;
+    font:600 11px/1 var(--mono);color:var(--teal);
+    background:rgba(63,240,196,.08);border:1px solid rgba(63,240,196,.22);
+  }
+  .scen button b{display:block;font-size:12.8px;font-weight:600;color:var(--ink);line-height:1.35}
+  .scen button small{display:block;margin-top:2px;font-size:11px;color:var(--faint);line-height:1.4}
+  .scen button.is-on{border-color:rgba(63,240,196,.38);background:rgba(63,240,196,.055)}
+  .scen button.is-on .n{color:#04120e;background:var(--teal);border-color:var(--teal)}
+
+  .timeline{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:2px;max-height:290px;overflow:auto}
+  .timeline li{
+    display:grid;grid-template-columns:14px 1fr;gap:9px;align-items:start;
+    padding:7px 2px;font-size:11.7px;color:var(--faint);line-height:1.45;
+    border-bottom:1px dashed rgba(140,210,200,.07);
+  }
+  .timeline li:last-child{border-bottom:0}
+  .timeline .d{width:8px;height:8px;border-radius:50%;margin-top:4px;background:#22343b;border:1px solid #2f474f}
+  .timeline li.on{color:var(--ink)}
+  .timeline li.on .d{background:var(--teal);border-color:var(--teal);box-shadow:0 0 10px rgba(63,240,196,.7)}
+  .timeline li.done .d{background:rgba(63,240,196,.55);border-color:transparent}
+  .timeline b{color:var(--ink);font-weight:600}
+  .timelineEmpty{color:var(--faint);font-size:11.5px;padding:12px 2px}
+  .timeline .tlHead{
+    display:block;border:0;padding:0 0 10px;
+    font:500 10px/1.4 var(--mono);letter-spacing:.16em;color:var(--teal);
+    text-transform:uppercase;
+  }
+
+  .legend{display:flex;gap:16px;flex-wrap:wrap;margin-top:12px;color:var(--faint);font-size:11px}
+  .legend span{display:flex;align-items:center;gap:6px}
+  .legend i{display:inline-block;width:18px;height:2px;border-radius:2px;background:#3a4d55}
+  .legend i.teal{background:var(--teal);box-shadow:0 0 8px rgba(63,240,196,.8)}
+  .legend i.dash{background:repeating-linear-gradient(90deg,#3a4d55 0 4px,transparent 4px 7px)}
+
+  /* ---- SVG ---- */
+  .wire{fill:none;stroke:#2a3c44;stroke-width:1.4}
+  .wire.ble{stroke-dasharray:5 6;stroke:#31464f}
+  .flow{
+    fill:none;stroke:var(--teal);stroke-width:3;stroke-linecap:round;
+    stroke-dasharray:11 14;opacity:0;
+    filter:drop-shadow(0 0 7px rgba(63,240,196,.75));
+    transition:opacity .18s;
+  }
+  .flow.on{opacity:1;animation:dash .62s linear infinite}
+  .flow.rev{animation-direction:reverse}
+  .flow.broken{stroke:var(--red);filter:drop-shadow(0 0 7px rgba(255,107,122,.7));stroke-dasharray:2 8}
+  @keyframes dash{from{stroke-dashoffset:0}to{stroke-dashoffset:-25}}
+
+  .node .box{fill:rgba(13,22,27,.96);stroke:#23343b;stroke-width:1.2;transition:stroke .2s,fill .2s}
+  .node .accent{fill:none;stroke-width:1.2;opacity:.5;transition:opacity .2s}
+  .node .k{font:500 9.5px/1 var(--mono);letter-spacing:.16em;fill:#6f858d}
+  .node .t{font:600 18px/1 var(--sans);fill:#eaf3f6;letter-spacing:-.01em}
+  .node .s{font:400 11px/1 var(--mono);fill:#93a8b0}
+  .node .g{font:500 9px/1 var(--mono);letter-spacing:.06em;fill:#7b93a1}
+  .node .chip{fill:rgba(63,240,196,.07);stroke:rgba(63,240,196,.22);stroke-width:1}
+  .node .chipt{font:500 9px/1 var(--mono);fill:#7ee8d4;letter-spacing:.04em}
+  .node.is-active .box{stroke:rgba(63,240,196,.55);fill:rgba(16,32,33,.98)}
+  .node.is-active .accent{opacity:1;stroke:rgba(63,240,196,.35)}
+  .node.is-active .k{fill:#7ee8d4}
+  .node.is-warn .box{stroke:rgba(255,107,122,.5)}
+  .node.is-warn .k{fill:#ff9aa5}
+
+  .dot{fill:var(--teal);filter:drop-shadow(0 0 6px rgba(63,240,196,.9))}
+  .dot.broken{fill:var(--red);filter:drop-shadow(0 0 6px rgba(255,107,122,.9))}
+  .bleTag{font:500 9.5px/1 var(--mono);fill:#6f858d;letter-spacing:.12em}
+
+  footer{margin-top:26px;color:var(--faint);font-size:11.5px;display:flex;gap:14px;flex-wrap:wrap}
+
+  @media (max-width:1080px){
+    .layout{grid-template-columns:1fr}
+    .side{grid-template-columns:1fr 1fr}
+  }
+  @media (max-width:760px){
+    .wrap{padding:20px 14px 40px}
+    .nav{padding:12px 14px;gap:10px}
+    .nav__links a{padding:6px 9px;font-size:11.5px}
+    .side{grid-template-columns:1fr}
+    .stage{padding:4px}
+  }
+</style>
+</head>
+<body>
+
+<header class="nav">
+  <a class="brand" href="./index.html">
+    <svg viewBox="0 0 40 40" aria-hidden="true">
+      <rect x="1" y="1" width="38" height="38" rx="11" fill="none" stroke="rgba(63,240,196,.45)" stroke-width="1.5"/>
+      <path d="M20 12v16M12 20h16" stroke="#3ff0c4" stroke-width="4" stroke-linecap="round"/>
+    </svg>
+    <span>MediBot</span>
+  </a>
+  <nav class="nav__links" aria-label="Sayfalar">
+    <a href="./index.html">Tanıtım</a>
+    <a class="is-on" href="./diagram.html">Sistem akışı</a>
+    <a href="http://10.185.37.210:8000" target="_blank" rel="noopener">Sunucu paneli</a>
+  </nav>
+</header>
+
+<main class="wrap">
+  <div class="head">
+    <p class="eyebrow">Mimari · veri akışı</p>
+    <h1>Bir alarm çaldığında<br>neler oluyor?</h1>
+    <p class="sub">
+      MediBot dört parçadan oluşur: telefon, Telegram Bot API, yerel sunucu ve ilaç kutusundaki ESP32.
+      Sağdan bir senaryo seç; parlak çizgi mesajın gerçek yolunu adım adım gösterir.
+    </p>
+  </div>
+
+  <div class="layout">
+    <section class="stage" aria-label="Sistem mimarisi şeması">
+      <svg viewBox="0 0 1060 600" role="img" aria-labelledby="svgTitle">
+        <title id="svgTitle">MediBot sistem mimarisi ve veri akışı</title>
+
+        <defs>
+          <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0 0 L10 5 L0 10 z" fill="#3a4d55"/>
+          </marker>
+        </defs>
+
+        <!-- ======= teller (taban) ======= -->
+        <path id="w-user-tg" class="wire" d="M240 210 H310" marker-start="url(#ar)" marker-end="url(#ar)"/>
+        <path id="w-tg-srv"  class="wire" d="M415 270 C470 330 545 340 600 340" marker-start="url(#ar)" marker-end="url(#ar)"/>
+        <path id="w-srv-esp" class="wire" d="M800 340 C818 340 832 337 850 335" marker-start="url(#ar)" marker-end="url(#ar)"/>
+        <path id="w-esp-out" class="wire" d="M935 400 V450" marker-start="url(#ar)" marker-end="url(#ar)"/>
+        <path id="w-user-esp" class="wire ble" d="M145 150 V90 H935 V270" marker-start="url(#ar)" marker-end="url(#ar)"/>
+        <text class="bleTag" x="540" y="82" text-anchor="middle">BLE · PoP + Wi-Fi</text>
+
+        <!-- ======= akış katmanları ======= -->
+        <path id="f-user-tg" class="flow" d="M240 210 H310"/>
+        <path id="f-tg-srv"  class="flow" d="M415 270 C470 330 545 340 600 340"/>
+        <path id="f-srv-esp" class="flow" d="M800 340 C818 340 832 337 850 335"/>
+        <path id="f-esp-out" class="flow" d="M935 400 V450"/>
+        <path id="f-user-esp" class="flow" d="M145 150 V90 H935 V270"/>
+
+        <!-- ======= protokol özeti ======= -->
+        <g class="notes">
+          <rect x="50" y="330" width="500" height="212" rx="16"/>
+          <text class="notesK" x="74" y="360">PROTOKOL ÖZETİ</text>
+          <text class="notesT" x="74" y="388"><tspan class="ep">/register</tspan> ilk tanışma · cihaz gizli anahtar alır</text>
+          <text class="notesT" x="74" y="414"><tspan class="ep">/poll</tspan> cihaz 15 sn'de bir komut sorar</text>
+          <text class="notesT" x="74" y="440"><tspan class="ep">/send</tspan> olay ve komut cevabı gönderir</text>
+          <text class="notesT" x="74" y="466"><tspan class="ep">/health</tspan> panel için özet: online, kuyruk</text>
+          <text class="notesT" x="74" y="492">Telegram tarafı <tspan class="ep">getUpdates</tspan> + <tspan class="ep">sendMessage</tspan></text>
+          <text class="notesT" x="74" y="518" opacity=".75">Ağ yoksa cihaz komutları yerel tamponda tutar.</text>
+        </g>
+
+        <!-- ======= düğümler ======= -->
+        <g class="node" id="n-user">
+          <rect class="box" x="50" y="150" width="190" height="120" rx="16"/>
+          <rect class="accent" x="50" y="150" width="190" height="120" rx="16"/>
+          <text class="k" x="70" y="176">KULLANICI</text>
+          <text class="t" x="70" y="206">Telefon</text>
+          <text class="s" x="70" y="227">Telegram uygulaması</text>
+          <rect class="chip" x="70" y="240" width="118" height="18" rx="5"/>
+          <text class="chipt" x="78" y="253">ayrıca BLE ile kurar</text>
+        </g>
+
+        <g class="node" id="n-tg">
+          <rect class="box" x="310" y="150" width="210" height="120" rx="16"/>
+          <rect class="accent" x="310" y="150" width="210" height="120" rx="16"/>
+          <text class="k" x="330" y="176">TELEGRAM</text>
+          <text class="t" x="330" y="206">Bot API</text>
+          <text class="s" x="330" y="227">api.telegram.org</text>
+          <rect class="chip" x="330" y="240" width="150" height="18" rx="5"/>
+          <text class="chipt" x="338" y="253">getUpdates · sendMessage</text>
+        </g>
+
+        <g class="node" id="n-srv">
+          <rect class="box" x="600" y="270" width="200" height="140" rx="16"/>
+          <rect class="accent" x="600" y="270" width="200" height="140" rx="16"/>
+          <text class="k" x="620" y="296">SUNUCU</text>
+          <text class="t" x="620" y="326">server.py</text>
+          <text class="s" x="620" y="347">FastAPI · SQLite</text>
+          <rect class="chip" x="620" y="360" width="96" height="18" rx="5"/>
+          <text class="chipt" x="628" y="373">komut kuyruğu</text>
+          <text class="g" x="620" y="394">kimlik · eşleşme · zamanlama</text>
+        </g>
+
+        <g class="node" id="n-esp">
+          <rect class="box" x="850" y="270" width="170" height="130" rx="16"/>
+          <rect class="accent" x="850" y="270" width="170" height="130" rx="16"/>
+          <text class="k" x="870" y="296">CİHAZ</text>
+          <text class="t" x="870" y="326">ESP32</text>
+          <text class="s" x="870" y="347">v2.1.21 · Wi-Fi</text>
+          <rect class="chip" x="870" y="360" width="104" height="18" rx="5"/>
+          <text class="chipt" x="878" y="373">15 sn'de bir /poll</text>
+        </g>
+
+        <g class="node" id="n-out">
+          <rect class="box" x="850" y="450" width="170" height="112" rx="16"/>
+          <rect class="accent" x="850" y="450" width="170" height="112" rx="16"/>
+          <text class="k" x="870" y="476">ÇIKTI</text>
+          <text class="t" x="870" y="505">Buzzer + LCD</text>
+          <text class="s" x="870" y="526">alarm · durum</text>
+          <text class="g" x="870" y="546">GPIO 27 · I2C 0x27</text>
+        </g>
+      </svg>
+
+      <div class="legend">
+        <span><i class="teal"></i> aktif veri akışı</span>
+        <span><i></i> çift yönlü yol</span>
+        <span><i class="dash"></i> BLE (kurulum)</span>
+      </div>
+    </section>
+
+    <aside class="side">
+      <section class="card">
+        <h2>Senaryolar</h2>
+        <p class="note">Tıkla, akış parlak çizgiyle canlansın.</p>
+        <div class="scen" id="scenarios">
+          <button data-scen="alarm" type="button">
+            <span class="n">1</span>
+            <span>
+              <b>Alarm çaldı → /aldim</b>
+              <small>Bildirim gider, kullanıcı ilacı aldığını onaylar.</small>
+            </span>
+          </button>
+          <button data-scen="kurulum" type="button">
+            <span class="n">2</span>
+            <span>
+              <b>İlk kurulum (BLE + Wi-Fi)</b>
+              <small>PoP doğrulanır, cihaz sunucuya kayıt olur.</small>
+            </span>
+          </button>
+          <button data-scen="komut" type="button">
+            <span class="n">3</span>
+            <span>
+              <b>Komut: /liste</b>
+              <small>Telegram'dan cihaza komut, cevap geri döner.</small>
+            </span>
+          </button>
+          <button data-scen="offline" type="button">
+            <span class="n">4</span>
+            <span>
+              <b>Cihaz çevrimdışı</b>
+              <small>25 sn yanıt yoksa kullanıcı uyarılır.</small>
+            </span>
+          </button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Adımlar</h2>
+        <ol class="timeline" id="timeline">
+          <li class="timelineEmpty" id="tlEmpty">Bir senaryo seçince adımlar burada sırayla yanar.</li>
+        </ol>
+      </section>
+    </aside>
+  </div>
+
+  <footer>
+    <span>MediBot · sistem mimarisi</span>
+    <span>Statik şema · gerçek API çağrısı yapılmaz</span>
+    <a href="./index.html">← tanıtım sayfası</a>
+  </footer>
+</main>
+
+<script>
+(() => {
+  const SVGNS = "http://www.w3.org/2000/svg";
+  const svg = document.querySelector(".stage svg");
+  const timeline = document.getElementById("timeline");
+  const scenWrap = document.getElementById("scenarios");
+
+  const SEGMENTS = {
+    "user-tg": { el: "f-user-tg", a: "n-user", b: "n-tg" },
+    "tg-srv":  { el: "f-tg-srv",  a: "n-tg",   b: "n-srv" },
+    "srv-esp": { el: "f-srv-esp", a: "n-srv",  b: "n-esp" },
+    "esp-out": { el: "f-esp-out", a: "n-esp",  b: "n-out" },
+    "user-esp":{ el: "f-user-esp",a: "n-user", b: "n-esp" },
+  };
+
+  // yön: 1 = çizim yönü, -1 = ters
+  const SCENARIOS = {
+    alarm: {
+      title: "Alarm çaldı → /aldim",
+      steps: [
+        { seg: "srv-esp", dir: -1, text: "<b>ESP32 → sunucu:</b> alarm olayı <code>/send</code> ile bildirilir.", ms: 1300 },
+        { seg: "tg-srv", dir: -1, text: "<b>Sunucu → Telegram:</b> <code>sendMessage</code> ile “ilaç zamanı” gider.", ms: 1300 },
+        { seg: "user-tg", dir: -1, text: "<b>Telegram → telefon:</b> bildirim kullanıcıya düşer.", ms: 1200 },
+        { seg: "user-tg", dir: 1, text: "<b>Kullanıcı → Telegram:</b> <code>/aldim</code> yazar.", ms: 1000 },
+        { seg: "tg-srv", dir: 1, text: "<b>Telegram → sunucu:</b> update okunur, komut kuyruğa yazılır.", ms: 1200 },
+        { seg: "srv-esp", dir: 1, text: "<b>Sunucu → ESP32:</b> cihaz <code>/poll</code> ile komutu alır.", ms: 1400 },
+        { seg: "esp-out", dir: 1, text: "<b>ESP32 → kutu:</b> buzzer susar, LCD <code>ALINDI OK</code> yazar.", ms: 1000 },
+      ],
+    },
+    kurulum: {
+      title: "İlk kurulum (BLE + Wi-Fi)",
+      steps: [
+        { seg: "user-esp", dir: 1, text: "<b>Telefon → ESP32 (BLE):</b> PoP doğrulanır, Wi-Fi bilgisi gönderilir.", ms: 1600 },
+        { seg: "srv-esp", dir: -1, text: "<b>ESP32 → sunucu:</b> <code>/register</code> + reg key. Sunucu gizli anahtar üretir.", ms: 1400 },
+        { seg: "srv-esp", dir: 1, text: "<b>Sunucu → ESP32:</b> secret ve 6 haneli bağlanma kodu döner.", ms: 1300 },
+        { seg: "user-tg", dir: 1, text: "<b>Kullanıcı → Telegram:</b> LCD'deki kodu <code>/baglan ABC-123</code> olarak yazar.", ms: 1300 },
+        { seg: "tg-srv", dir: 1, text: "<b>Telegram → sunucu:</b> kod doğrulanır, cihaz hesaba bağlanır.", ms: 1200 },
+        { seg: "srv-esp", dir: 1, text: "<b>Sunucu → ESP32:</b> <code>paired: true</code>; cihaz “hoş geldin” der.", ms: 1300 },
+      ],
+    },
+    komut: {
+      title: "Komut: /liste",
+      steps: [
+        { seg: "user-tg", dir: 1, text: "<b>Kullanıcı → Telegram:</b> <code>/liste</code>", ms: 1000 },
+        { seg: "tg-srv", dir: 1, text: "<b>Telegram → sunucu:</b> komut sahibine ait cihazın kuyruğuna eklenir.", ms: 1200 },
+        { seg: "srv-esp", dir: 1, text: "<b>Sunucu → ESP32:</b> cihaz <code>/poll</code> ile komutu çeker.", ms: 1400 },
+        { seg: "srv-esp", dir: -1, text: "<b>ESP32 → sunucu:</b> cevap <code>/send</code> ile geri gider.", ms: 1400 },
+        { seg: "tg-srv", dir: -1, text: "<b>Sunucu → Telegram:</b> cevap <code>sendMessage</code> ile yollanır.", ms: 1200 },
+        { seg: "user-tg", dir: -1, text: "<b>Telegram → telefon:</b> alarm listesi görünür.", ms: 1100 },
+      ],
+    },
+    offline: {
+      title: "Cihaz çevrimdışı",
+      steps: [
+        { seg: "user-tg", dir: 1, text: "<b>Kullanıcı → Telegram:</b> <code>/durum</code>", ms: 1000 },
+        { seg: "tg-srv", dir: 1, text: "<b>Telegram → sunucu:</b> istek işlenir, son görülme kontrol edilir.", ms: 1200 },
+        { seg: "srv-esp", dir: 1, broken: true, text: "<b>Sunucu → ESP32:</b> 25 sn'dir <code>/poll</code> yok; cihaz çevrimdışı.", ms: 1500 },
+        { seg: "tg-srv", dir: -1, text: "<b>Sunucu → Telegram:</b> “⚠️ Cihaz çevrimdışı” uyarısı.", ms: 1200 },
+        { seg: "user-tg", dir: -1, text: "<b>Telegram → telefon:</b> kullanıcı durumu görür; kart panelde offline kalır.", ms: 1200 },
+      ],
+    },
+  };
+
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  let runId = 0;
+
+  function reset() {
+    svg.querySelectorAll(".flow").forEach((p) => p.classList.remove("on", "rev", "broken"));
+    svg.querySelectorAll(".node").forEach((g) => g.classList.remove("is-active", "is-warn"));
+    svg.querySelectorAll(".dot").forEach((d) => d.remove());
+    timeline.innerHTML = "";
+  }
+
+  function setNodes(a, b) {
+    svg.querySelectorAll(".node").forEach((g) => g.classList.remove("is-active", "is-warn"));
+    [a, b].forEach((id) => document.getElementById(id)?.classList.add("is-active"));
+  }
+
+  function makeDot() {
+    const c = document.createElementNS(SVGNS, "circle");
+    c.setAttribute("r", "4.6");
+    c.setAttribute("class", "dot");
+    svg.appendChild(c);
+    return c;
+  }
+
+  function animateDots(pathEl, dir, duration, broken, id) {
+    const len = pathEl.getTotalLength();
+    const dots = [makeDot(), makeDot()];
+    if (broken) dots.forEach((d) => d.classList.add("broken"));
+    const start = performance.now();
+    const loop = 1050;
+
+    function tick(now) {
+      if (id !== runId) return;
+      const t = now - start;
+      if (t >= duration) { dots.forEach((d) => d.remove()); return; }
+      dots.forEach((dot, i) => {
+        const phase = ((t + (i ? loop / 2 : 0)) % loop) / loop;
+        const p = dir > 0 ? phase : 1 - phase;
+        const pt = pathEl.getPointAtLength(p * len);
+        dot.setAttribute("cx", pt.x.toFixed(1));
+        dot.setAttribute("cy", pt.y.toFixed(1));
+        dot.style.opacity = String(0.35 + 0.65 * Math.sin(phase * Math.PI));
+      });
+      requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  }
+
+  async function play(key) {
+    const scen = SCENARIOS[key];
+    if (!scen) return;
+    runId += 1;
+    const id = runId;
+    reset();
+    scenWrap.querySelectorAll("button").forEach((b) => b.classList.toggle("is-on", b.dataset.scen === key));
+
+    const head = document.createElement("li");
+    head.className = "tlHead";
+    head.textContent = scen.title;
+    timeline.appendChild(head);
+
+    for (let i = 0; i < scen.steps.length; i++) {
+      if (id !== runId) return;
+      const s = scen.steps[i];
+      const seg = SEGMENTS[s.seg];
+      const flow = document.getElementById(seg.el);
+      const li = document.createElement("li");
+      li.className = "on";
+      li.innerHTML = '<span class="d"></span><span>' + s.text + "</span>";
+      timeline.appendChild(li);
+      timeline.querySelectorAll("li.on").forEach((x) => { if (x !== li) { x.classList.remove("on"); x.classList.add("done"); } });
+      li.scrollIntoView({ block: "nearest" });
+
+      setNodes(seg.a, seg.b);
+      if (s.broken) {
+        document.getElementById(seg.a)?.classList.add("is-warn");
+        document.getElementById(seg.b)?.classList.add("is-warn");
+      }
+
+      flow.classList.add("on");
+      flow.classList.toggle("rev", s.dir < 0);
+      flow.classList.toggle("broken", !!s.broken);
+
+      animateDots(flow, s.dir, s.ms, !!s.broken, id);
+      await sleep(s.ms);
+
+      flow.classList.remove("on", "rev", "broken");
+    }
+
+    if (id !== runId) return;
+    timeline.querySelectorAll("li.on").forEach((x) => { x.classList.remove("on"); x.classList.add("done"); });
+    svg.querySelectorAll(".node").forEach((g) => g.classList.remove("is-active", "is-warn"));
+  }
+
+  scenWrap.addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-scen]");
+    if (btn) play(btn.dataset.scen);
+  });
+
+  // Sayfa açılışında ilk senaryoyu bir kez oynat (kareler yüklensin diye kısa bekleme).
+  window.addEventListener("load", () => setTimeout(() => play("alarm"), 400));
+})();
+</script>
+</body>
+</html>
