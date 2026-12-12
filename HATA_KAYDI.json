@@ -426,6 +426,16 @@
       "cozum": "Firmware REG_KEY sunucu config ile hizalandi ve yeniden derlendi.",
       "dosya": "medibot/secrets.h",
       "durum": "cozuldu"
+    },
+    {
+      "id": 43,
+      "baslik": "3D 'Icinde ne var?' etiketi fare birakilinca ekranda kaliyor",
+      "katman": "Tanitim sitesi (3D sahne)",
+      "belirti": "Parça listesinde bir bileşene gelince kutuda etiket çıkıyor, ancak fare aşağı kaydırınca veya bırakınca etiket (ör. 'LDR ışık sensörü · 34') ekranda sabit kalıyor; seçim kapanmıyor.",
+      "kok_neden": "scene.js updateLabels() içinde 'etiket seçili değilse erken return' vardı. Bu yüzden setLabelSolo(null) çağrılsa bile önceki etiketin is-on sınıfı hiç kaldırılmıyordu. Ayrıca pointerup / scroll / pencere odağı kaybı olaylarında seçim temizlenmiyordu.",
+      "cozum": "updateLabels() artık seçim yokken tüm etiketlerden is-on sınıfını kaldırıyor. main.js'e clearHover() eklendi; pointerup, scroll, window blur ve document pointerleave olaylarında seçim, vurgu ve 3D etiket birlikte kapatılıyor.",
+      "dosya": "site/assets/js/scene.js, site/assets/js/main.js",
+      "durum": "cozuldu"
     }
   ]
 }

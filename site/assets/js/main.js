@@ -94,6 +94,17 @@ updateScroll();
 /* ---------- Etiket görünürlüğü ---------- */
 
 let hoveredPart = null;
+let activePartEl = null;
+
+// Seçimi tamamen kapat: etiket, vurgu ve 3D ışık.
+function clearHover() {
+  if (!hoveredPart && !activePartEl) return;
+  hoveredPart = null;
+  activePartEl?.classList.remove("is-active");
+  activePartEl = null;
+  Object.values(labelEls).forEach((el) => el.classList.remove("is-dim", "is-hot", "is-on"));
+  sceneApi?.setLabelSolo(null);
+}
 
 // Etiketler yalnızca parça listesinde hover/focus olunca görünür.
 sceneApi?.setLabels(false);
@@ -105,6 +116,7 @@ document.querySelectorAll(".part").forEach((part) => {
 
   const enter = () => {
     hoveredPart = id;
+    activePartEl = part;
     document.querySelectorAll(".part").forEach((p) => p.classList.toggle("is-active", p === part));
     Object.entries(labelEls).forEach(([k, el]) => el.classList.toggle("is-dim", k !== id));
     labelEls[id]?.classList.add("is-hot");
@@ -112,10 +124,7 @@ document.querySelectorAll(".part").forEach((part) => {
     sceneApi?.setLabelSolo(id);
   };
   const leave = () => {
-    hoveredPart = null;
-    part.classList.remove("is-active");
-    Object.values(labelEls).forEach((el) => el.classList.remove("is-dim", "is-hot"));
-  sceneApi?.setLabelSolo(null);
+    clearHover();
   };
 
   part.addEventListener("pointerenter", enter);
@@ -123,6 +132,12 @@ document.querySelectorAll(".part").forEach((part) => {
   part.addEventListener("focus", enter);
   part.addEventListener("blur", leave);
 });
+
+// Fare bırakılınca, pencere odağı kaybolunca veya sayfa kaydırılınca seçimi kapat.
+window.addEventListener("pointerup", () => clearHover(), { passive: true });
+window.addEventListener("blur", () => clearHover());
+document.addEventListener("pointerleave", () => clearHover());
+window.addEventListener("scroll", () => clearHover(), { passive: true });
 
 /* ---------- Görünüşe göre yükselme ---------- */
 

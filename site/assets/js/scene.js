@@ -971,6 +971,7 @@ export function createScene(canvas, labelEls = {}) {
     new THREE.MeshStandardMaterial({ color: 0xbdd1ea, roughness: 0.5 }),
   ];
   const pillGeo = new THREE.CapsuleGeometry(0.024, 0.038, 4, 10);
+  const pills = [];   // { mesh, cx, z, vx, vz } — yer çekimi ile kayan haplar
 
   for (let c = 0; c < 4; c++) {
     const cx = -trayW / 2 + bayW * (c + 0.5);
@@ -1000,6 +1001,7 @@ export function createScene(canvas, labelEls = {}) {
       );
       pill.castShadow = true;
       tray.add(pill);
+      pills.push({ mesh: pill, cx, vx: 0, vz: 0 });
     }
 
     // yarı saydam kapak
@@ -1367,8 +1369,12 @@ export function createScene(canvas, labelEls = {}) {
 
   const tmpV = new THREE.Vector3();
   function updateLabels() {
-    if (!labelSolo && !labelsOn) return;
     if (!Object.keys(labelRefs).length) return;
+    // Hiçbir etiket seçili değilse hepsini kapat (aksi hâlde son etiket ekranda kalıyordu).
+    if (!labelSolo && !labelsOn) {
+      Object.values(labelRefs).forEach((el) => el.classList.remove("is-on"));
+      return;
+    }
     const w = window.innerWidth;
     const h = window.innerHeight;
     Object.entries(labelRefs).forEach(([id, el]) => {
@@ -1393,6 +1399,53 @@ export function createScene(canvas, labelEls = {}) {
         el.classList.remove("is-on");
       }
     });
+  }
+
+  /* ---------- Haplarda yer çekimi ---------- */
+
+  const _gq = new THREE.Quaternion();
+  const _gv = new THREE.Vector3();
+  const PILL_Y = 0.042;
+  const PILL_G = 2.6;
+
+  function updatePills(dt, now) {
+    if (!pills.length) return;
+    // Dünyadaki "aşağı" yönünü tepsini yerel eksenine çevir.
+    // Kutu yatınca yerel yer çekimi yana kayar, haplar aşağı tarafa düşer.
+    tray.getWorldQuaternion(_gq).invert();
+    _gv.set(0, -1, 0).applyQuaternion(_gq);
+    const gx = _gv.x;
+    const gz = _gv.z;
+    const kick = drag.active ? Math.min(0.05, Math.hypot(drag.vx, drag.vy)) : 0;
+    const damp = Math.exp(-dt * 4.4);
+    const bayHalf = bayW / 2 - 0.03;
+    const zHalf = trayD / 2 - 0.032;
+
+    for (let k = 0; k < pills.length; k++) {
+      const p = pills[k];
+      p.vx = (p.vx + gx * PILL_G * dt) * damp;
+      p.vz = (p.vz + gz * PILL_G * dt) * damp;
+      if (kick > 0.001) {
+        // Sürüklerken hafif sarsıntı: haplar birbirine çarpıyormuş gibi.
+        p.vx += Math.sin(now * 8 + p.cx * 17) * kick * 1.8;
+        p.vz += Math.cos(now * 6 + p.cx * 13) * kick * 1.8;
+      }
+
+      const m = p.mesh;
+      m.position.x += p.vx * dt;
+      m.position.z += p.vz * dt;
+
+      const lx = p.cx - bayHalf;
+      const hx = p.cx + bayHalf;
+      if (m.position.x < lx) { m.position.x = lx; p.vx = Math.abs(p.vx) * 0.3; }
+      else if (m.position.x > hx) { m.position.x = hx; p.vx = -Math.abs(p.vx) * 0.3; }
+      if (m.position.z < -zHalf) { m.position.z = -zHalf; p.vz = Math.abs(p.vz) * 0.3; }
+      else if (m.position.z > zHalf) { m.position.z = zHalf; p.vz = -Math.abs(p.vz) * 0.3; }
+
+      m.position.y = PILL_Y;
+      m.rotation.y += p.vx * dt * 1.7;
+      m.rotation.z += p.vz * dt * 1.0;
+    }
   }
 
   /* ---------- Adaptif kalite ---------- */
@@ -1515,6 +1568,9 @@ export function createScene(canvas, labelEls = {}) {
     }
     drag.ry = Math.max(-0.6, Math.min(0.6, drag.ry));
     drag.rx = Math.max(-0.35, Math.min(0.35, drag.rx));
+
+    // haplar yer çekimine göre kayar (kutu eğildikçe aşağı tarafa düşerler)
+    updatePills(dt, clock.elapsedTime);
 
     // kapak
     doorAngle += (doorTarget * 1.86 - doorAngle) * (1 - Math.exp(-dt * 5.2));

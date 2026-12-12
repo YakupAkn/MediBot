@@ -542,8 +542,8 @@ def create_app(cfg, db, tg):
             raise HTTPException(409, "cihaz zaten bağlı (önce /ayril)")
         secret, code = secrets.token_hex(16), db.new_code()
         if row:
-            db.q("UPDATE devices SET anahtar_hash=?, eslestirme_kodu=? WHERE device_id=?",
-                 (sha(secret), code, body.device_id))
+            db.q("UPDATE devices SET anahtar_hash=?, eslestirme_kodu=?, son_gorulme=? "
+                 "WHERE device_id=?", (sha(secret), code, int(time.time()), body.device_id))
         else:
             db.q("INSERT INTO devices(device_id, anahtar_hash, eslestirme_kodu, olusturma) "
                  "VALUES(?,?,?,?)", (body.device_id, sha(secret), code, int(time.time())))
