@@ -21,6 +21,7 @@ from typing import Optional
 import requests
 import uvicorn
 from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 log = logging.getLogger("medibot")
@@ -83,6 +84,9 @@ CREATE INDEX IF NOT EXISTS ix_events ON events(device_id, zaman);
 
 
 # ----------------------------------------------------------------- yardimcilar
+START_TS = time.time()
+
+
 def sha(s: str) -> str:
     return hashlib.sha256(s.encode()).hexdigest()
 
@@ -515,6 +519,34 @@ def create_app(cfg, db, tg):
             db.q("INSERT INTO devices(device_id, anahtar_hash, eslestirme_kodu, olusturma) "
                  "VALUES(?,?,?,?)", (body.device_id, sha(secret), code, int(time.time())))
         return {"secret": secret, "code": code, "paired": False}
+
+    # Tanıtım sitesi (8080) /health ve /device_status'u okuyabilsin.
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["*"],
+        allow_methods=["GET"],
+        allow_headers=["*"],
+    )
+
+    @app.get("/health")
+    def health():
+        """Servis ayakta mı, kaç cihaz kayıtlı, son görülme ne zaman?
+        Tanıtım sitesi ve jury demosu için kimlik gerektirmeyen özet."""
+        def count(sql, args=()):
+            try:
+                row = db.one(sql, args)
+                return int(row[0]) if row else 0
+            except Exception:
+                return None
+
+        return {
+            "ok": True,
+            "uptime_s": int(time.time() - START_TS),
+            "devices": count("SELECT COUNT(*) FROM devices"),
+            "online": count("SELECT COUNT(*) FROM devices WHERE son_gorulme > ?",
+                            (int(time.time()) - 30,)),
+            "queued": count("SELECT COUNT(*) FROM queue"),
+        }
 
     @app.get("/device_status")
     def device_status(device_id: str = "", x_reg_key: str = Header(default="")):

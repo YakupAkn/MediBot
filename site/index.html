@@ -327,6 +327,20 @@
         <div class="stat"><strong>1</strong><span>test bekliyor</span></div>
       </div>
 
+      <div class="verify">
+        <div class="verify__head">
+          <span class="eyebrow">Doğrulama</span>
+          <span class="verify__live" id="srvLive"><i></i><b>sunucu durumu</b><em>—</em></span>
+        </div>
+        <ul class="verify__rows">
+          <li><b>Yanlış PoP</b><span>Oturum açılmaz, cihaz bağlantıyı reddeder</span><em class="ok">geçti</em></li>
+          <li><b>Yanlış Wi-Fi şifresi</b><span>“Başarılı” görünmez; AUTH_FAIL → kurulum modu</span><em class="ok">geçti</em></li>
+          <li><b>Bluetooth kapalı</b><span>Açıklayıcı ekran, tarama başlamaz</span><em class="ok">geçti</em></li>
+          <li><b>Cihaz çevrimdışı</b><span>25 sn içinde online olmazsa hata ekranı</span><em class="ok">geçti</em></li>
+          <li><b>Uzun süreli alarm</b><span>Buzzer + Telegram + LCD aynı anda</span><em class="part">kısmi</em></li>
+        </ul>
+        <p class="verify__note">Aynı senaryolar <code>HATA_KAYDI.json</code> içindeki 42 kaydın test notlarıyla eşleşir.</p>      </div>
+
       <div class="build">
         <div class="build__copy">
           <p class="eyebrow">Üretim künyesi</p>

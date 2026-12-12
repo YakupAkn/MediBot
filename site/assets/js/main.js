@@ -412,6 +412,35 @@ if (commitList && gitBtn && gitPanel) {
   gitDrag?.addEventListener("pointercancel", stopDrag);
 }
 
+/* ---------- Sunucu canlılığı (/health) ---------- */
+
+const srvLive = document.getElementById("srvLive");
+if (srvLive) {
+  const em = srvLive.querySelector("em");
+  const dot = srvLive.querySelector("i");
+  const setState = (ok, text) => {
+    dot?.classList.toggle("is-off", !ok);
+    em?.classList.toggle("is-off", !ok);
+    if (em) em.textContent = text;
+  };
+  const probe = async () => {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 4000);
+    try {
+      const r = await fetch("http://192.168.1.103:8000/health", { signal: ctrl.signal });
+      if (!r.ok) throw new Error(String(r.status));
+      const d = await r.json();
+      setState(true, `ayakta · ${d.devices ?? "?"} cihaz · ${d.online ?? 0} online`);
+    } catch {
+      setState(false, "erişilemedi");
+    } finally {
+      clearTimeout(t);
+    }
+  };
+  probe();
+  setInterval(() => { if (!document.hidden) probe(); }, 30000);
+}
+
 /* ---------- Akan okuma çizgisi (rüzgâr) ---------- */
 
 const flowLine = document.getElementById("flowLine");

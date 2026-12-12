@@ -1263,6 +1263,86 @@ main { position: relative; z-index: 1; pointer-events: none; }
 
 html, body { overflow-x: clip; }
 
+/* ---------- Doğrulama şeridi ---------- */
+.verify {
+  margin: 26px 0 30px;
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius);
+  background: rgba(9, 17, 21, .42);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  padding: 16px 20px 14px;
+}
+.verify__head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(140, 210, 200, .1);
+}
+.verify__head .eyebrow { margin: 0; }
+.verify__live {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--faint);
+}
+.verify__live b { font-weight: 400; color: var(--muted); }
+.verify__live em { font-style: normal; color: var(--teal); }
+.verify__live em.is-off { color: var(--red); }
+.verify__live i {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--teal); box-shadow: 0 0 8px var(--teal);
+}
+.verify__live i.is-off { background: var(--red); box-shadow: 0 0 8px var(--red); }
+.verify__rows { list-style: none; margin: 0; padding: 4px 0 0; }
+.verify__rows li {
+  display: grid;
+  grid-template-columns: minmax(140px, 190px) 1fr auto;
+  gap: 14px;
+  align-items: baseline;
+  padding: 8px 0;
+  font-size: 13px;
+  border-bottom: 1px dashed rgba(140, 210, 200, .07);
+}
+.verify__rows li:last-child { border-bottom: 0; }
+.verify__rows b { font-weight: 600; color: var(--ink-soft); font-size: 12.5px; }
+.verify__rows span { color: var(--muted); font-size: 12.5px; }
+.verify__rows em {
+  justify-self: end;
+  font-style: normal;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: .04em;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+}
+.verify__rows em.ok { color: var(--teal); background: rgba(63, 240, 196, .07); border-color: rgba(63, 240, 196, .2); }
+.verify__rows em.part { color: var(--amber); background: rgba(255, 181, 107, .07); border-color: rgba(255, 181, 107, .2); }
+.verify__note { margin: 10px 0 0; font-size: 11.5px; color: var(--faint); }
+.verify__note code {
+  font-family: var(--mono);
+  font-size: .95em;
+  color: var(--muted);
+  background: rgba(140, 210, 200, .07);
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+@media (max-width: 700px) {
+  .verify { padding: 14px 15px; }
+  .verify__rows li { grid-template-columns: 1fr auto; gap: 4px 10px; }
+  .verify__rows b { grid-column: 1; grid-row: 1; }
+  .verify__rows em { grid-column: 2; grid-row: 1; justify-self: end; align-self: center; }
+  .verify__rows span { grid-column: 1 / -1; grid-row: 2; }
+  .footer { padding-bottom: 86px; }
+  .verify__rows span { grid-column: 1 / -1; }
+  .verify__live b { display: none; }
+}
+
 /* ---------- Rüzgâr: ince, yavaş akan ışık şeritleri ---------- */
 .wind {
   position: fixed;
