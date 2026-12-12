@@ -265,6 +265,9 @@ export function createScene(canvas, labelEls = {}) {
   const isNarrow = () => window.innerWidth < 900;
   const smallDevice = isNarrow() || (navigator.deviceMemory && navigator.deviceMemory < 4);
 
+  // Mobil LOD: gölge/bloom kalite bütçesinde; burada geometri çözünürlüğü düşer.
+  const LOD = { curve: smallDevice ? 6 : 10, bevel: smallDevice ? 1 : 2 };
+
   // GPU sınıfı: entegre grafik (Intel UHD, SwiftShader) tam bloom + gölge +
   // ağır materyal üçlüsünü kaldıramıyor; bu ayarları baştan kısıyoruz.
   let gpuTier = "high";
@@ -434,16 +437,54 @@ export function createScene(canvas, labelEls = {}) {
 
   const { w: W, h: H, d: D, t: T } = CASE;
 
-  // arka, yanlar, üst, alt
-  panel(W, H, T, 0, 0, -D / 2 + T / 2, caseMat);
-  panel(T, H, D, -W / 2 + T / 2, 0, 0, caseMat);
-  panel(T, H, D, W / 2 - T / 2, 0, 0, caseMat);
-  panel(W, T, D, 0, H / 2 - T / 2, 0, caseMat);
-  panel(W, T, D, 0, -H / 2 + T / 2, 0, caseMat);
+  /* --- tek parça gövde: arka + yanlar + üst + alt, gerçek et kalınlığıyla --- */
+  // Düz levhalar yerine önü açık tek kabuk: köşeler yuvarlak, duvarlar gerçek.
+  function roundedPath(path, x, y, w, h, r) {
+    const rr = Math.min(r, w / 2, h / 2);
+    path.moveTo(x + rr, y);
+    path.lineTo(x + w - rr, y);
+    path.quadraticCurveTo(x + w, y, x + w, y + rr);
+    path.lineTo(x + w, y + h - rr);
+    path.quadraticCurveTo(x + w, y + h, x + w - rr, y + h);
+    path.lineTo(x + rr, y + h);
+    path.quadraticCurveTo(x, y + h, x, y + h - rr);
+    path.lineTo(x, y + rr);
+    path.quadraticCurveTo(x, y, x + rr, y);
+    return path;
+  }
 
-  // iç astar (daha mat)
-  panel(W - 2 * T - 0.02, H - 2 * T - 0.02, 0.012, 0, 0, -D / 2 + T + 0.008, innerMat, 0.01);
-  panel(W - 2 * T - 0.02, 0.012, D - 2 * T - 0.02, 0, -H / 2 + T + 0.008, 0, innerMat, 0.01);
+  const shellShape = roundedPath(new THREE.Shape(), -W / 2, -H / 2, W, H, 0.09);
+  const shellHole = roundedPath(new THREE.Path(), -W / 2 + T, -H / 2 + T, W - 2 * T, H - 2 * T, 0.05);
+  shellShape.holes.push(shellHole);
+
+  const shellDepth = D - T;
+  const shellGeo = new THREE.ExtrudeGeometry(shellShape, {
+    depth: shellDepth, bevelEnabled: true, bevelThickness: 0.012,
+    bevelSize: 0.012, bevelSegments: LOD.bevel, curveSegments: LOD.curve,
+  });
+  shellGeo.translate(0, 0, -D / 2);
+  const shell = new THREE.Mesh(shellGeo, caseMat);
+  shell.castShadow = true;
+  shell.receiveShadow = true;
+  rig.add(shell);
+
+  // arka iç astar (koyu mat) — kabuğun içine oturur
+  const backLiner = new THREE.Mesh(rounded(W - 2 * T - 0.02, H - 2 * T - 0.02, 0.012, 0.02, 2), innerMat);
+  backLiner.position.set(0, 0, -D / 2 + T + 0.008);
+  backLiner.receiveShadow = true;
+  rig.add(backLiner);
+
+  // dış köşe şeritleri (ince alüminyum profil) — kabuğun dış yüzüne oturur
+  const edgeMat = new THREE.MeshStandardMaterial({
+    color: 0x2b3a41, roughness: 0.34, metalness: 0.92, envMapIntensity: 0.8,
+  });
+  [[-W / 2, -D / 2], [W / 2, -D / 2], [-W / 2, D / 2], [W / 2, D / 2]].forEach(([x, z]) => {
+    const edge = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, H + 0.01, 12), edgeMat);
+    edge.position.set(x, 0, z);
+    edge.castShadow = true;
+    rig.add(edge);
+  });
+
 
   // ön açıklık çerçevesi
   const frameT = 0.05;
@@ -463,6 +504,19 @@ export function createScene(canvas, labelEls = {}) {
     m.position.set(x, y, D / 2 - 0.05);
     m.castShadow = true;
     rig.add(m);
+  });
+
+  // çerçeve köşe vidaları
+  const cornerScrewMat = metal(0xa9b6bc, 0.28, 1);
+  [[-fw / 2 + 0.075, fh / 2 - 0.075], [fw / 2 - 0.075, fh / 2 - 0.075],
+   [-fw / 2 + 0.075, -fh / 2 + 0.075], [fw / 2 - 0.075, -fh / 2 + 0.075]].forEach(([x, y]) => {
+    const sc = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.016, 14), cornerScrewMat);
+    sc.rotation.x = Math.PI / 2;
+    sc.position.set(x, y, D / 2 - 0.02);
+    rig.add(sc);
+    const slot = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.006, 0.004), new THREE.MeshBasicMaterial({ color: 0x0a1013 }));
+    slot.position.set(x, y, D / 2 - 0.01);
+    rig.add(slot);
   });
 
   // ayaklar
@@ -607,6 +661,52 @@ export function createScene(canvas, labelEls = {}) {
   liner.position.set(0, floorY + 0.009, 0);
   liner.receiveShadow = true;
   inside.add(liner);
+
+  /* --- arka duvar etiketi (boş üst alanı doldurur, gerçekçilik katar) --- */
+  const wallTex = canvasTex(1024, 512, (ctx, w2, h2) => {
+    ctx.clearRect(0, 0, w2, h2);
+    ctx.strokeStyle = "rgba(63,240,196,0.30)";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(14, 14, w2 - 28, h2 - 28);
+    ctx.fillStyle = "rgba(63,240,196,0.55)";
+    ctx.font = "700 92px 'IBM Plex Mono', monospace";
+    ctx.fillText("MEDIBOT", 52, 132);
+    ctx.fillStyle = "rgba(226,240,236,0.32)";
+    ctx.font = "500 34px 'IBM Plex Mono', monospace";
+    ctx.fillText("AKILLI ILAÇ HATIRLATICI", 54, 190);
+    ctx.fillStyle = "rgba(226,240,236,0.22)";
+    ctx.font = "500 26px 'IBM Plex Mono', monospace";
+    ctx.fillText("MODEL  MB-21  ·  5V / 1A  ·  ESP32", 54, 250);
+    ctx.fillStyle = "rgba(255,181,107,0.55)";
+    ctx.font = "700 30px 'IBM Plex Mono', monospace";
+    ctx.fillText("DİKKAT: KAPAĞI KAPATIRKEN KABLOYU SIKIŞTIRMAYIN", 54, 330);
+    ctx.fillStyle = "rgba(226,240,236,0.16)";
+    for (let i = 0; i < 5; i++) ctx.fillRect(54 + i * 92, 370, 84, 4);
+    ctx.font = "500 22px 'IBM Plex Mono', monospace";
+    ctx.fillStyle = "rgba(226,240,236,0.3)";
+    ctx.fillText("SN  MB-705D91DF948C", 54, 430);
+  });
+  const wallLabel = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.9, 0.95),
+    new THREE.MeshStandardMaterial({
+      map: wallTex, transparent: true, roughness: 0.85, metalness: 0.05,
+      depthWrite: false,
+    })
+  );
+  wallLabel.position.set(-0.5, 0.42, -D / 2 + T + 0.017);
+  inside.add(wallLabel);
+
+  // iç köşe profilleri (kabuk duvarlarını okutur, boşluğu böler)
+  const postMat = new THREE.MeshStandardMaterial({ color: 0x25333a, roughness: 0.4, metalness: 0.85 });
+  [[-W / 2 + T + 0.03, -D / 2 + T + 0.03], [W / 2 - T - 0.03, -D / 2 + T + 0.03],
+   [-W / 2 + T + 0.03, D / 2 - T - 0.03], [W / 2 - T - 0.03, D / 2 - T - 0.03]].forEach(([x, z]) => {
+    const post = new THREE.Mesh(
+      new THREE.BoxGeometry(0.045, H - 2 * T - 0.02, 0.045),
+      postMat
+    );
+    post.position.set(x, 0, z);
+    inside.add(post);
+  });
 
   /* --- pertinaks dokusu --- */
   const pcbTex = canvasTex(1024, 384, (ctx, w, h) => {
@@ -823,7 +923,7 @@ export function createScene(canvas, labelEls = {}) {
   inside.add(tray);
 
   const trayW = 2.92, trayD = 0.6, wallH = 0.16;
-  const trayMat = new THREE.MeshStandardMaterial({ color: 0xa8b7bc, roughness: 0.52, metalness: 0.1 });
+  const trayMat = new THREE.MeshStandardMaterial({ color: 0x6f8288, roughness: 0.58, metalness: 0.16 });
   const trayBase = new THREE.Mesh(rounded(trayW, 0.026, trayD, 0.012, 2), trayMat);
   trayBase.position.y = 0.013;
   trayBase.castShadow = true;
@@ -906,8 +1006,8 @@ export function createScene(canvas, labelEls = {}) {
     const lid = new THREE.Mesh(
       rounded(bayW - 0.03, 0.012, trayD - 0.03, 0.005, 2),
       new THREE.MeshStandardMaterial({
-        color: 0xd2f2ea, roughness: 0.12, metalness: 0.0,
-        transparent: true, opacity: 0.15, depthWrite: false,
+        color: 0xcdece6, roughness: 0.08, metalness: 0.0,
+        transparent: true, opacity: 0.22, depthWrite: false,
       })
     );
     lid.position.set(cx, wallH - 0.012, 0);
@@ -1176,6 +1276,8 @@ export function createScene(canvas, labelEls = {}) {
 
   const _camPos = new THREE.Vector3();
   const _target = new THREE.Vector3();
+  const targetS = new THREE.Vector3();
+  const _targetNow = new THREE.Vector3();
 
   let t = 0;          // hedef zaman çizelgesi (0..5)
   let tSmooth = 0;    // yumuşatılmış
@@ -1380,6 +1482,11 @@ export function createScene(canvas, labelEls = {}) {
     const pk = Math.min(1, dt * 7);
     pointerS.x += (pointer.x - pointerS.x) * pk;
     pointerS.y += (pointer.y - pointerS.y) * pk;
+    // hedefi de yumuşat: bölümler arasında kamera rüzgâr gibi kayar
+    const tk = 1 - Math.exp(-dt * 3.2);
+    targetS.lerp(_target, tk);
+    const targetNow = _targetNow.copy(targetS);
+
     camera.position.copy(camPos);
     camera.position.x += pointerS.x * 0.08;
     camera.position.y += -pointerS.y * 0.05;
@@ -1388,7 +1495,7 @@ export function createScene(canvas, labelEls = {}) {
       camera.fov = fovTarget;
       camera.updateProjectionMatrix();
     }
-    camera.lookAt(target);
+    camera.lookAt(targetNow);
     headlight.position.copy(camera.position);
 
     // kutu dönüşü

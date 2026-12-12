@@ -1263,6 +1263,38 @@ main { position: relative; z-index: 1; pointer-events: none; }
 
 html, body { overflow-x: clip; }
 
+/* ---------- Rüzgâr: ince, yavaş akan ışık şeritleri ---------- */
+.wind {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  opacity: .5;
+  contain: strict;
+}
+.wind i {
+  position: absolute;
+  left: -18%;
+  width: 60%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(63, 240, 196, .35), transparent);
+  filter: blur(.4px);
+  animation: windmove 22s linear infinite;
+  will-change: transform;
+}
+.wind i:nth-child(1) { top: 18%; animation-duration: 26s; }
+.wind i:nth-child(2) { top: 34%; width: 42%; animation-duration: 34s; animation-delay: -9s; opacity: .6; }
+.wind i:nth-child(3) { top: 56%; width: 72%; animation-duration: 41s; animation-delay: -20s; opacity: .45; }
+.wind i:nth-child(4) { top: 74%; width: 36%; animation-duration: 30s; animation-delay: -5s; opacity: .55; }
+.wind i:nth-child(5) { top: 88%; width: 50%; animation-duration: 46s; animation-delay: -30s; opacity: .35; }
+@keyframes windmove {
+  from { transform: translate3d(-20%, 0, 0) rotate(-1.1deg); }
+  to   { transform: translate3d(240%, 0, 0) rotate(-1.1deg); }
+}
+@media (prefers-reduced-motion: reduce) { .wind { display: none; } }
+@media (max-width: 760px) { .wind { display: none; } }
+
 /* mobil alt menü (yalnızca dar ekran) */
 .dock {
   display: none;
@@ -1402,6 +1434,7 @@ html, body { overflow-x: clip; }
   display: flex;
   flex-direction: column;
   gap: .55em;
+  justify-content: flex-start;
   opacity: 0;
   transform: translateY(1.1em);
   transition: opacity .42s var(--ease), transform .55s var(--ease);
@@ -1491,6 +1524,26 @@ html, body { overflow-x: clip; }
   transition: opacity .35s, transform .35s;
 }
 .pop__ok.is-on { opacity: 1; transform: none; }
+
+.help {
+  display: grid;
+  gap: .25em;
+  margin-top: .55em;
+  padding: .7em .8em;
+  border-radius: .75em;
+  background: rgba(14, 157, 132, .06);
+  border: 1px solid rgba(14, 157, 132, .16);
+}
+.help b { font-size: .76em; color: #0b7d69; font-weight: 600; }
+.help span { font-size: .7em; line-height: 1.5; color: #6d858e; }
+.help code {
+  font-family: var(--mono);
+  font-size: .92em;
+  color: #0e8a75;
+  background: rgba(14, 157, 132, .09);
+  padding: .05em .3em;
+  border-radius: .25em;
+}
 
 .pwd {
   display: flex;
