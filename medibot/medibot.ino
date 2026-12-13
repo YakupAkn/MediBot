@@ -1408,6 +1408,13 @@ void printBootStats() {
 void serialCodeTick() {
   static String lastShown = "";
   static bool shownPaired = false;
+  static uint32_t lastRepeat = 0;
+
+  // LCD olmayan kurulumlarda kod kaybolmasın: eşleşme yoksa 45 sn'de bir tekrar yaz.
+  if (!srvPaired && srvCode.length() > 0 && millis() - lastRepeat > 45000) {
+    lastRepeat = millis();
+    lastShown = "";
+  }
   if (srvConflict && lastShown != "#conflict") {
     lastShown = "#conflict";
     Serial.println("BAGLAN: bu cihaz sunucuda zaten kayitli, Telegram'dan /ayril yazin.");

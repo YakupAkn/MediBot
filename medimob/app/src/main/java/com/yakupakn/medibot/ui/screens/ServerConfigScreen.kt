@@ -2,30 +2,37 @@ package com.yakupakn.medibot.ui.screens
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Dns
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.yakupakn.medibot.data.MediApi
 
+/**
+ * Yalnızca otomatik bulma başarısız olursa gösterilen yedek ekran.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ServerConfigScreen(
     initialServerUrl: String,
     initialRegKey: String,
-    onSubmitConfig: (String, String) -> Unit
+    onSubmitConfig: (String, String) -> Unit,
+    onBack: () -> Unit = {},
 ) {
     var urlInput by remember { mutableStateOf(initialServerUrl) }
-    var regKeyInput by remember { mutableStateOf(initialRegKey) }
+    var regKeyInput by remember { mutableStateOf(initialRegKey.ifBlank { MediApi.DEFAULT_REG_KEY }) }
     var errorText by remember { mutableStateOf<String?>(null) }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Sunucu Bilgileri") }
+                title = { Text("Sunucu Adresi") },
+                navigationIcon = {
+                    TextButton(onClick = onBack) { Text("Geri") }
+                }
             )
         }
     ) { padding ->
@@ -33,35 +40,24 @@ fun ServerConfigScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+                .padding(24.dp)
         ) {
-            Icon(
-                imageVector = Icons.Default.Dns,
-                contentDescription = null,
-                modifier = Modifier.size(64.dp),
-                tint = MaterialTheme.colorScheme.primary
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-
             Text(
-                text = "server.py Sunucu Ayarları",
+                text = "Elle bağlantı",
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
             )
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(Modifier.height(6.dp))
 
             Text(
-                text = "MediBot'un bilgisayarınızda çalışan server.py sunucusuna bağlanabilmesi için gerekli adres ve anahtarı girin.",
+                text = "Bu ekran isteğe bağlı. Bilgisayarda server.py çalışırken ekranda yazan adresi yazabilirsin " +
+                    "(örn. http://192.168.1.20:8000).",
                 style = MaterialTheme.typography.bodyMedium,
-                textAlign = TextAlign.Center,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(Modifier.height(20.dp))
 
             OutlinedTextField(
                 value = urlInput,
@@ -69,13 +65,13 @@ fun ServerConfigScreen(
                     urlInput = it
                     errorText = null
                 },
-                label = { Text("Sunucu Adresi (URL)") },
-                placeholder = { Text("http://192.168.1.100:8000") },
+                label = { Text("Sunucu adresi") },
+                placeholder = { Text("http://192.168.1.20:8000") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(Modifier.height(12.dp))
 
             OutlinedTextField(
                 value = regKeyInput,
@@ -83,14 +79,13 @@ fun ServerConfigScreen(
                     regKeyInput = it
                     errorText = null
                 },
-                label = { Text("Kayıt Anahtarı (REG_KEY)") },
-                placeholder = { Text("config.json içinde tanımlı reg_key") },
+                label = { Text("Kayıt anahtarı") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
 
             if (errorText != null) {
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(Modifier.height(6.dp))
                 Text(
                     text = errorText!!,
                     color = MaterialTheme.colorScheme.error,
@@ -98,25 +93,38 @@ fun ServerConfigScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(32.dp))
+            Spacer(Modifier.height(16.dp))
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Default.Info,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = "Kayıt anahtarı varsayılan olarak projeyle gelir.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            Spacer(Modifier.weight(1f))
 
             Button(
                 onClick = {
-                    val url = urlInput.trim()
+                    val base = MediApi.normalizeBase(urlInput)
                     val key = regKeyInput.trim()
-                    if (url.isEmpty()) {
-                        errorText = "Lütfen geçerli bir sunucu adresi girin."
-                    } else if (!url.startsWith("http://") && !url.startsWith("https://")) {
-                        errorText = "Sunucu adresi http:// veya https:// ile başlamalıdır."
-                    } else if (key.isEmpty()) {
-                        errorText = "Lütfen config.json'daki reg_key değerini girin."
-                    } else {
-                        onSubmitConfig(url, key)
+                    when {
+                        base.isEmpty() -> errorText = "Sunucu adresi boş olamaz."
+                        key.isEmpty() -> errorText = "Kayıt anahtarı boş olamaz."
+                        else -> onSubmitConfig(base, key)
                     }
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(50.dp)
+                    .height(52.dp)
             ) {
                 Text("Kurulumu Başlat")
             }

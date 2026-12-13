@@ -12,14 +12,17 @@ Android uygulaması Jetpack Compose ve `espressif/esp-idf-provisioning-android` 
 1. **İzinler**: BLE Scan, BLE Connect ve Konum izinlerini talep eder.
 2. **Cihaz Tarama**: Çevredeki `PROV_` ön ekli MediBot BLE cihazlarını tarar ve listeler.
 3. **PoP (Proof of Possession) Girişi**: MediBot LCD ekranındaki 2. satırda yazan 8 haneli rastgele üretilmiş PoP kodunu alır (Security 1).
-4. **Wi-Fi Seçimi**: ESP32 tarafından taranan Wi-Fi ağlarını listeler veya manuel SSID girdisi ve şifre alır.
-5. **Sunucu Bilgileri**: Bilgisayarda çalışan `server.py` adresi (`http://<IP>:<PORT>`) ve `config.json` içindeki `REG_KEY` anahtarını alır.
+4. **Wi-Fi Seçimi**: ESP32 tarafından taranan Wi-Fi ağlarını listeler veya manuel SSID girdisi ve şifre alır. Ağlar sinyal gücüne göre sıralanır (Wi-Fi çubukları, dBm).
+5. **Sunucu Bilgileri**: Adres **sorulmaz**. Uygulama telefonla aynı Wi-Fi'daki `server.py` sunucusunu otomatik bulur (`/health` taraması); bulamazsa "Adresi Elle Gir" ile tek seferlik yedek giriş sunar. Kayıt anahtarı projeyle hazır gelir.
 6. **Güvenli Gönderim**:
    - `custom-config` özel provisioning endpoint'i üzerinden JSON formatında sunucu adresi ve `REG_KEY` gönderilir.
    - Wi-Fi erişim bilgileri cihaza aktarılır.
    - Yanlış PoP, yanlış Wi-Fi şifresi, BLE kopması ve zaman aşımı durumları için anlaşılır Türkçe hata mesajları sunulur.
    - **Güvenlik**: Wi-Fi şifresi ve `REG_KEY` telefon belleğinde saklanmaz ve loglanmaz.
-7. **Tamamlama**: Kurulum sonrası kullanıcıya Telegram'da yazacağı eşleştirme komutu gösterilir (`LCD'deki kodu Telegram'da /baglan XXX-XXX olarak yaz`).
+7. **Tamamlama**: Kurulum sonrası cihazın **eşleştirme kodu** sunucudan okunup ekranda gösterilir (LCD gerekmez) — kopyala düğmesi ve Telegram kısayolu ile. `İlaçlarım` düğmesi doğrudan listeye geçer.
+8. **İlaçlarım**: Alt sekmeden açılır; sunucu adresi/şifre sorulmadan ilaçlar, stok, tahmini bitiş ve son alım bilgisi gösterilir. Stok azalan ilaçlar kırmızı vurgulanır.
+
+> **LCD yoksa**: Bağlanma kodu aynı zamanda seri portta (115200 baud) `BAGLAN KODU: XXX-XXX` olarak yazılır ve eşleşene kadar 45 saniyede bir tekrarlanır.
 
 ### APK Derleme:
 ```bash

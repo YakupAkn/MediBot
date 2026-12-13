@@ -27,6 +27,7 @@ private fun isBluetoothEnabled(context: Context): Boolean {
 
 @Composable
 fun MediBotApp(
+    onOpenMeds: () -> Unit = {},
     viewModel: ProvisioningViewModel = viewModel()
 ) {
     val context = LocalContext.current
@@ -68,6 +69,8 @@ fun MediBotApp(
     val isScanningWifi by viewModel.isScanningWifi.collectAsState()
     val provisioningStep by viewModel.provisioningStep.collectAsState()
     val provisioningError by viewModel.provisioningError.collectAsState()
+    val discovery by viewModel.discovery.collectAsState()
+    val pairCode by viewModel.pairCode.collectAsState()
 
     when (currentScreen) {
         Screen.Permissions -> {
@@ -100,11 +103,19 @@ fun MediBotApp(
                 onWifiSubmitted = { ssid, pass -> viewModel.setWifiCredentials(ssid, pass) }
             )
         }
-        Screen.ServerConfig -> {
+        Screen.FindingServer -> {
+            ServerDiscoveryScreen(
+                state = discovery,
+                onRetry = { viewModel.findServerAndStart() },
+                onManual = { viewModel.navigateTo(Screen.ManualServer) }
+            )
+        }
+        Screen.ManualServer -> {
             ServerConfigScreen(
                 initialServerUrl = viewModel.serverUrl,
                 initialRegKey = viewModel.regKey,
-                onSubmitConfig = { url, key -> viewModel.setServerConfig(url, key) }
+                onSubmitConfig = { url, key -> viewModel.setServerConfig(url, key) },
+                onBack = { viewModel.navigateTo(Screen.FindingServer) }
             )
         }
         Screen.ProvisioningProgress -> {
@@ -117,10 +128,14 @@ fun MediBotApp(
             )
         }
         Screen.Completion -> {
+            LaunchedEffect(Unit) { viewModel.refreshPairCode() }
             CompletionScreen(
                 deviceName = viewModel.selectedDevice?.name ?: "MediBot",
                 wifiSsid = viewModel.selectedWifiSsid,
                 serverUrl = viewModel.serverUrl,
+                pairCode = pairCode,
+                onRefreshCode = { viewModel.refreshPairCode() },
+                onOpenMeds = onOpenMeds,
                 onFinish = { viewModel.resetFlow() }
             )
         }

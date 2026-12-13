@@ -1,92 +1,422 @@
 package com.yakupakn.medibot.ui.screens
 
 import android.content.Context
-import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.Medication
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.Dispatchers
+import com.yakupakn.medibot.data.MediApi
+import com.yakupakn.medibot.data.MedItem
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
 
-private data class Med(val ad: String, val oncelik: String, val stok: Int, val gun: Int,
-                       val az: Boolean, val bitis: String, val son: String)
+private enum class LoadState { Idle, Searching, Loading, Ready, Error }
 
-private suspend fun fetchMeds(server: String, key: String): List<Med> = withContext(Dispatchers.IO) {
-    val c = URL(server.trim().trimEnd('/') + "/meds").openConnection() as HttpURLConnection
-    try {
-        c.connectTimeout = 4000
-        c.readTimeout = 4000
-        c.setRequestProperty("X-Panel-Key", key.trim())
-        if (c.responseCode == 401) error("Şifre yanlış")
-        if (c.responseCode != 200) error("Sunucu hatası: ${c.responseCode}")
-        val arr = JSONObject(c.inputStream.bufferedReader().readText()).getJSONArray("meds")
-        List(arr.length()) { i ->
-            val o = arr.getJSONObject(i)
-            Med(o.getString("ad"), o.getString("oncelik"), o.getInt("stok"), o.getInt("gun"),
-                o.getBoolean("az"), o.getString("bitis"), o.getString("son"))
+/**
+ * İlaç listesi. Sunucu adresi/şifre sorulmaz: kurulum sırasında bulunan
+ * sunucu ve kayıt anahtarı hafızada tutulur, ekran açılınca kendiliğinden yüklenir.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun MedsScreen() {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("medibot", Context.MODE_PRIVATE) }
+
+    var server by remember { mutableStateOf(prefs.getString("server", "") ?: "") }
+    var key by remember { mutableStateOf(prefs.getString("key", MediApi.DEFAULT_REG_KEY) ?: MediApi.DEFAULT_REG_KEY) }
+
+    var meds by remember { mutableStateOf<List<MedItem>>(emptyList()) }
+    var state by remember { mutableStateOf(LoadState.Idle) }
+    var message by remember { mutableStateOf("") }
+    var showSettings by remember { mutableStateOf(false) }
+
+    val scope = rememberCoroutineScope()
+
+    fun load() {
+        scope.launch {
+            state = LoadState.Loading
+            message = ""
+            try {
+                var base = MediApi.normalizeBase(server)
+                if (base.isEmpty() || !MediApi.health(base)) {
+                    state = LoadState.Searching
+                    val found = MediApi.discover(base)
+                    if (found != null) {
+                        base = found
+                        server = found
+                        prefs.edit().putString("server", found).apply()
+                    } else {
+                        state = LoadState.Error
+                        message = "Sunucu bulunamadı. Bilgisayarda server.py açık mı?"
+                        return@launch
+                    }
+                }
+                meds = MediApi.meds(base, key)
+                state = LoadState.Ready
+            } catch (e: Exception) {
+                state = LoadState.Error
+                message = e.message ?: "Bağlantı hatası"
+            }
         }
-    } finally {
-        c.disconnect()
+    }
+
+    LaunchedEffect(Unit) { load() }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("İlaçlarım") },
+                actions = {
+                    IconButton(
+                        onClick = { load() },
+                        enabled = state != LoadState.Loading && state != LoadState.Searching
+                    ) {
+                        Icon(Icons.Default.Refresh, contentDescription = "Yenile")
+                    }
+                    IconButton(onClick = { showSettings = true }) {
+                        Icon(Icons.Default.Settings, contentDescription = "Sunucu ayarı")
+                    }
+                }
+            )
+        }
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+        ) {
+            when (state) {
+                LoadState.Idle, LoadState.Searching -> {
+                    StatusBlock(
+                        text = if (state == LoadState.Searching) "Sunucu aranıyor…" else "Hazırlanıyor…",
+                        showSpinner = true
+                    )
+                }
+                LoadState.Loading -> StatusBlock(text = "İlaçlar yükleniyor…", showSpinner = true)
+                LoadState.Error -> ErrorBlock(message = message, onRetry = { load() })
+                LoadState.Ready -> {
+                    if (meds.isEmpty()) {
+                        EmptyBlock()
+                    } else {
+                        LazyColumn(
+                            contentPadding = PaddingValues(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            item {
+                                Text(
+                                    text = "${meds.size} ilaç · ${meds.count { it.az }} stok uyarısı",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(bottom = 2.dp)
+                                )
+                            }
+                            items(meds, key = { it.ad }) { m -> MedCard(m) }
+                        }
+                    }
+                }
+            }
+
+            if (state == LoadState.Ready) {
+                Text(
+                    text = "Sunucu: ${server.ifBlank { "—" }}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    textAlign = TextAlign.Center
+                )
+            }
+        }
+    }
+
+    if (showSettings) {
+        var urlIn by remember { mutableStateOf(server) }
+        var keyIn by remember { mutableStateOf(key) }
+        AlertDialog(
+            onDismissRequest = { showSettings = false },
+            title = { Text("Sunucu ayarı") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "Normalde gerekmez; sunucu otomatik bulunur.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = urlIn,
+                        onValueChange = { urlIn = it },
+                        label = { Text("Sunucu adresi") },
+                        placeholder = { Text("http://192.168.1.20:8000") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Uri,
+                            imeAction = ImeAction.Next
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = keyIn,
+                        onValueChange = { keyIn = it },
+                        label = { Text("Kayıt anahtarı") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    server = MediApi.normalizeBase(urlIn)
+                    key = keyIn.trim().ifBlank { MediApi.DEFAULT_REG_KEY }
+                    prefs.edit().putString("server", server).putString("key", key).apply()
+                    showSettings = false
+                    load()
+                }) { Text("Kaydet") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSettings = false }) { Text("Vazgeç") }
+            }
+        )
+    }
+}
+
+// ------------------------------------------------------------------ kartlar
+
+@Composable
+private fun MedCard(m: MedItem) {
+    val scheme = MaterialTheme.colorScheme
+    val accent = priorityColor(m.oncelik, scheme)
+    val shape = RoundedCornerShape(16.dp)
+    val fraction = (m.gun / 30f).coerceIn(0.02f, 1f)
+
+    Surface(
+        shape = shape,
+        color = if (m.az) scheme.errorContainer.copy(alpha = .35f) else scheme.surfaceVariant,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(accent.copy(alpha = .16f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Medication,
+                        contentDescription = null,
+                        modifier = Modifier.size(22.dp),
+                        tint = accent
+                    )
+                }
+
+                Spacer(Modifier.width(12.dp))
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = m.ad,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
+                    )
+                    Text(
+                        text = "Son alım: ${m.son}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
+                }
+
+                Surface(
+                    color = accent.copy(alpha = .16f),
+                    shape = RoundedCornerShape(50)
+                ) {
+                    Text(
+                        text = m.oncelik,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = accent,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(14.dp))
+
+            LinearProgressIndicator(
+                progress = { fraction },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(8.dp)
+                    .clip(RoundedCornerShape(8.dp)),
+                color = if (m.az) scheme.error else accent,
+                trackColor = scheme.outlineVariant.copy(alpha = .45f)
+            )
+
+            Spacer(Modifier.height(10.dp))
+
+            Row {
+                StatCell(label = "Stok", value = "${m.stok} adet", modifier = Modifier.weight(1f))
+                StatCell(label = "Yeter", value = "~${m.gun} gün", modifier = Modifier.weight(1f))
+                StatCell(label = "Bitiş", value = m.bitis, modifier = Modifier.weight(1.2f))
+            }
+
+            if (m.az) {
+                Spacer(Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Default.Warning,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = scheme.error
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = "Stok azalıyor — eczaneden tamamla",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = scheme.error
+                    )
+                }
+            }
+        }
     }
 }
 
 @Composable
-fun MedsScreen(onBack: () -> Unit) {
-    BackHandler(onBack = onBack)
-    val prefs = LocalContext.current.getSharedPreferences("medibot", Context.MODE_PRIVATE)
-    var server by remember { mutableStateOf(prefs.getString("server", "http://") ?: "http://") }
-    var key by remember { mutableStateOf(prefs.getString("key", "") ?: "") }
-    var meds by remember { mutableStateOf<List<Med>>(emptyList()) }
-    var status by remember { mutableStateOf("") }
-    val scope = rememberCoroutineScope()
+private fun StatCell(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(modifier = modifier) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold,
+            fontFamily = FontFamily.Default,
+            maxLines = 1
+        )
+    }
+}
 
-    fun load() {
-        status = "Yükleniyor…"
-        scope.launch {
-            status = try {
-                meds = fetchMeds(server, key)
-                prefs.edit().putString("server", server).putString("key", key).apply()
-                if (meds.isEmpty()) "Kayıtlı ilaç yok. Telegram'dan /ekle yaz." else ""
-            } catch (e: Exception) {
-                "Alınamadı: ${e.message}"
+@Composable
+private fun priorityColor(name: String, scheme: ColorScheme): Color = when {
+    name.startsWith("Yüksek") -> scheme.error
+    name == "Orta" -> Color(0xFFE0A800)
+    else -> Color(0xFF17B26A)
+}
+
+// ------------------------------------------------------------ durum blokları
+
+@Composable
+private fun StatusBlock(text: String, showSpinner: Boolean) {
+    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            if (showSpinner) {
+                CircularProgressIndicator()
+                Spacer(Modifier.height(14.dp))
+            }
+            Text(
+                text = text,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun ErrorBlock(message: String, onRetry: () -> Unit) {
+    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.padding(32.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Default.CloudOff,
+                contentDescription = null,
+                modifier = Modifier.size(56.dp),
+                tint = MaterialTheme.colorScheme.error
+            )
+            Spacer(Modifier.height(14.dp))
+            Text(
+                text = "Bağlanamadı",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodySmall,
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(18.dp))
+            Button(onClick = onRetry) {
+                Icon(Icons.Default.Refresh, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text("Tekrar Dene")
             }
         }
     }
-    LaunchedEffect(Unit) { if (key.isNotBlank()) load() }
+}
 
-    Column(Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        TextButton(onClick = onBack) { Text("← Kurulum") }
-        Text("İlaçlarım", style = MaterialTheme.typography.headlineMedium)
-        OutlinedTextField(server, { server = it }, label = { Text("Sunucu adresi") },
-            singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(key, { key = it }, label = { Text("Panel şifresi") }, singleLine = true,
-            visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
-        Button(onClick = { load() }, modifier = Modifier.fillMaxWidth()) { Text("Yenile") }
-        if (status.isNotEmpty()) Text(status)
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(meds) { m ->
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp)) {
-                        Text(m.ad, style = MaterialTheme.typography.titleLarge)
-                        Text("Öncelik: ${m.oncelik}")
-                        Text("Stok: ${m.stok} adet (~${m.gun} gün)")
-                        Text("Tahmini bitiş: ${m.bitis}")
-                        Text("Son alım: ${m.son}")
-                        if (m.az) Text("⚠️ Stok bitmek üzere", color = MaterialTheme.colorScheme.error)
-                    }
-                }
+@Composable
+private fun EmptyBlock() {
+    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.padding(32.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(96.dp)
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(MaterialTheme.colorScheme.secondaryContainer),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Medication,
+                    contentDescription = null,
+                    modifier = Modifier.size(44.dp),
+                    tint = MaterialTheme.colorScheme.onSecondaryContainer
+                )
             }
+            Spacer(Modifier.height(18.dp))
+            Text(
+                text = "Henüz ilaç yok",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "Telegram'da /ekle yazıp ilacını kaydet.\nListe burada otomatik görünecek.",
+                style = MaterialTheme.typography.bodySmall,
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }
