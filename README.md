@@ -4,32 +4,37 @@ MediBot; ESP32 (Deneyap Kart 1A v2 & ESP32 DevKit) tabanlı akıllı ilaç hatı
 
 ---
 
-## 📱 Android Kurulum Uygulaması (`medimob/`)
+## 📱 Android Uygulaması (`medimob/`)
 
-Android uygulaması Jetpack Compose ve `espressif/esp-idf-provisioning-android` kütüphanesi ile geliştirilmiş, **sadece kurulum** (provisioning) yapan modern Türkçe arayüzlü bir uygulamadır. Android projesinin tamamı `medimob/` klasöründedir.
+Android uygulaması Jetpack Compose ve `espressif/esp-idf-provisioning-android` kütüphanesi ile geliştirilmiş, Türkçe arayüzlü **kurulum + ilaç listesi + telefon alarmı** uygulamasıdır. Android projesinin tamamı `medimob/` klasöründedir.
 
 ### Özellikler & Akış:
-1. **İzinler**: BLE Scan, BLE Connect ve Konum izinlerini talep eder.
-2. **Cihaz Tarama**: Çevredeki `PROV_` ön ekli MediBot BLE cihazlarını tarar ve listeler.
-3. **PoP (Proof of Possession) Girişi**: MediBot LCD ekranındaki 2. satırda yazan 8 haneli rastgele üretilmiş PoP kodunu alır (Security 1).
-4. **Wi-Fi Seçimi**: ESP32 tarafından taranan Wi-Fi ağlarını listeler veya manuel SSID girdisi ve şifre alır. Ağlar sinyal gücüne göre sıralanır (Wi-Fi çubukları, dBm).
-5. **Sunucu Bilgileri**: Adres **sorulmaz**. Uygulama telefonla aynı Wi-Fi'daki `server.py` sunucusunu otomatik bulur (`/health` taraması); bulamazsa "Adresi Elle Gir" ile tek seferlik yedek giriş sunar. Kayıt anahtarı projeyle hazır gelir.
+1. **İzinler**: BLE Scan, BLE Connect ve Konum izinlerini talep eder; reddedilirse uygulama ayarlarına yönlendirir.
+2. **Cihaz Tarama**: Çevredeki `PROV_` ön ekli MediBot BLE cihazlarını sinyal gücüne göre sıralar.
+3. **PoP (Proof of Possession) Girişi**: Cihazın seri logunda yazan 8 haneli PoP kodunu alır (Security 1).
+4. **Wi-Fi Seçimi**: ESP32'nin gördüğü ağları listeler; liste alınamazsa hata nedenini gösterir, zaman aşımında kilitlenmez, otomatik bir kez yeniden dener. Manuel SSID girişi her zaman açıktır. ESP32 yalnızca 2,4 GHz ağları görür.
+5. **Sunucu Bilgileri**: Adres **sorulmaz**. Uygulama telefonla aynı Wi-Fi'daki `server.py` sunucusunu otomatik bulur (`/health` taraması); bulamazsa "Adresi Elle Gir" ile tek seferlik yedek giriş sunar. Kayıt anahtarı projeyle hazır gelir; panel şifresi ayrıca tanımlanabilir.
 6. **Güvenli Gönderim**:
    - `custom-config` özel provisioning endpoint'i üzerinden JSON formatında sunucu adresi ve `REG_KEY` gönderilir.
    - Wi-Fi erişim bilgileri cihaza aktarılır.
-   - Yanlış PoP, yanlış Wi-Fi şifresi, BLE kopması ve zaman aşımı durumları için anlaşılır Türkçe hata mesajları sunulur.
+   - Yanlış PoP, yanlış Wi-Fi şifresi, BLE kopması, sunucuya ulaşılamaması ve zaman aşımı ayrı ayrı, anlaşılır Türkçe mesajlarla bildirilir.
    - **Güvenlik**: Wi-Fi şifresi ve `REG_KEY` telefon belleğinde saklanmaz ve loglanmaz.
 7. **Tamamlama**: Kurulum sonrası cihazın **eşleştirme kodu** sunucudan okunup ekranda gösterilir (LCD gerekmez) — kopyala düğmesi ve Telegram kısayolu ile. `İlaçlarım` düğmesi doğrudan listeye geçer.
-8. **İlaçlarım**: Alt sekmeden açılır; sunucu adresi/şifre sorulmadan ilaçlar, stok, tahmini bitiş ve son alım bilgisi gösterilir. Stok azalan ilaçlar kırmızı vurgulanır.
+8. **İlaçlarım**: Sunucu adresi/şifre sorulmadan ilaçlar, stok, tahmini bitiş ve son alım bilgisi gösterilir. Stok azalan ilaçlar kırmızı vurgulanır; her ilaç için tek dokunuşla alarm kurulur.
+9. **Alarmlar**: Üçüncü alt sekme. Telefonun kendi `AlarmManager` altyapısıyla çalışır; **internet, sunucu veya MediBot cihazı gerekmez**. Saat, etiket, tekrar günleri (her gün / hafta içi / hafta sonu / tek tek günler), ses, titreşim ve erteleme süresi ayarlanır. Alarm zamanı gelince tam ekran uyarı açılır; bildirimden **Aldım / Ertele / Kapat** seçilebilir. Yeniden başlatma ve saat dilimi değişiminde alarmlar otomatik geri kurulur.
 
 > **LCD yoksa**: Bağlanma kodu aynı zamanda seri portta (115200 baud) `BAGLAN KODU: XXX-XXX` olarak yazılır ve eşleşene kadar 45 saniyede bir tekrarlanır.
+
+### Bildirim izinleri
+- Android 13+ için **Bildirim izni**, Android 12+ için **Kesin alarm izni** (`SCHEDULE_EXACT_ALARM`) gerekir. İzin yoksa Alarmlar sekmesinde uyarı kartı ve doğrudan ayar kısayolu gösterilir; izin verilmese bile alarm yaklaşık saatte çalar.
 
 ### APK Derleme:
 ```bash
 cd medimob
 ./gradlew app:assembleDebug
 ```
-Derlenen APK dosyası `medimob/app/build/outputs/apk/debug/app-debug.apk` konumunda oluşturulur.
+Derlenen APK dosyası `medimob/app/build/outputs/apk/debug/app-debug.apk` konumunda oluşturulur. Birim testleri: `./gradlew app:testDebugUnitTest`.
+
 
 ---
 
@@ -70,7 +75,7 @@ Telegram'dan ilaç kaydı ve stok takibi:
 - `/ilacsil 1` — 1 numaralı ilacı sil
 - Stok azalınca ve cihaz 5 dakika çevrimdışı kalınca otomatik Telegram uyarısı gider; yüksek öncelikli ilaç kaçırılırsa yakınlara da bildirilir.
 
-Android uygulamasında **İlaçlarım** ekranı aynı listeyi `GET /meds` üzerinden gösterir (panel şifresi ile).
+Android uygulamasında **İlaçlarım** ekranı aynı listeyi `GET /meds?device_id=MB-...` üzerinden, yalnızca kendi cihazının kayıtlarını gösterir (panel şifresi ile). `device_id` verilmezse panel uyumluluğu için tüm kayıtlar döner.
 
 ---
 
@@ -94,6 +99,14 @@ Android uygulamasında **İlaçlarım** ekranı aynı listeyi `GET /meds` üzeri
 
 ### 4. Sunucu Değişikliği Testi
 - [ ] Farklı bir `server_url` ile provisioning yaptığınızda NVS'deki eski `dkey` değerinin silindiğini ve cihazın yeni sunucuya yeniden kaydolduğunu doğrulayın.
+
+### 5. Telefon Alarmı Testi (MediBot cihazı gerekmez)
+- [ ] **Alarmlar** sekmesinde bildirim ve kesin alarm izinlerini verin.
+- [ ] Yeni alarm ekleyin: etiket, saat, tekrar günleri, ses/titreşim ve erteleme süresi.
+- [ ] Alarm kartındaki ▶ düğmesine basın; ~15 saniye içinde tam ekran `İLAÇ ZAMANI` ekranının açıldığını doğrulayın.
+- [ ] **Aldım** bildirimi kapatıyor mu, **Ertele** seçilen süre sonra yeniden çalıyor mu kontrol edin.
+- [ ] Telefonu yeniden başlatın; alarmın yeniden zamanlandığını (kartta "Sonraki: …") doğrulayın.
+- [ ] Uçak modunda / internet yokken alarmın yine de çaldığını doğrulayın.
 
 ---
 
