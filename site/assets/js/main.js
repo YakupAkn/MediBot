@@ -517,16 +517,16 @@ if (flowLine) {
 
 const LAYER_DATA = [
   { label: "ESP32 firmware", value: 11, color: "#ffb56b" },
-  { label: "Android uygulama", value: 10, color: "#3ff0c4" },
-  { label: "Web sitesi", value: 9, color: "#c0d46a" },
-  { label: "BLE / haberleşme", value: 6, color: "#7b93ff" },
+  { label: "Android uygulama", value: 12, color: "#3ff0c4" },
+  { label: "Web sitesi", value: 12, color: "#c0d46a" },
   { label: "Geliştirme aracı", value: 6, color: "#5f7480" },
+  { label: "BLE / haberleşme", value: 4, color: "#7b93ff" },
 ];
 
 const TIMELINE = {
-  labels: ["04.12", "06.12", "08.12", "10.12", "12.12"],
-  opened: [2, 9, 20, 32, 42],
-  resolved: [0, 4, 14, 27, 38],
+  labels: ["04.12", "06.12", "08.12", "10.12", "13.12"],
+  opened: [2, 9, 21, 33, 45],
+  resolved: [0, 4, 15, 29, 41],
 };
 
 function initCharts() {
@@ -602,7 +602,7 @@ function initCharts() {
           ctx.textBaseline = "middle";
           ctx.fillStyle = "#eaf3f6";
           ctx.font = "600 34px Sora, sans-serif";
-          ctx.fillText("42", cx, cy - 10);
+          ctx.fillText("45", cx, cy - 10);
           ctx.fillStyle = "#5f7480";
           ctx.font = "500 10px 'IBM Plex Mono', monospace";
           ctx.fillText("KAYIT", cx, cy + 16);

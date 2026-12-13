@@ -268,12 +268,12 @@
 
               <section class="scr" data-scr="2">
                 <h4>Wi-Fi ağı</h4>
-                <p class="scr__hint">Cihazın taradığı ağlar</p>
+                <p class="scr__hint">Cihazın taradığı ağlar · güçlüden zayıfa</p>
                 <ul class="wifi" id="wifiList">
-                  <li data-ssid="FiberHGW_ZTY4JF"><b>FiberHGW_ZTY4JF</b><small>WPA2</small></li>
-                  <li data-ssid="R12"><b>R12</b><small>WPA2</small></li>
-                  <li data-ssid="GURBET01"><b>GURBET01</b><small>WPA2</small></li>
-                  <li data-ssid="VODAFONE_F49172"><b>VODAFONE_F49172</b><small>WPA2</small></li>
+                  <li data-ssid="FiberHGW_ZTY4JF" data-lv="4"><b>FiberHGW_ZTY4JF</b><small>WPA2</small><span class="sig" data-lv="4"><i></i><i></i><i></i><i></i></span></li>
+                  <li data-ssid="R12" data-lv="3"><b>R12</b><small>WPA2</small><span class="sig" data-lv="3"><i></i><i></i><i></i><i></i></span></li>
+                  <li data-ssid="GURBET01" data-lv="2"><b>GURBET01</b><small>WPA2</small><span class="sig" data-lv="2"><i></i><i></i><i></i><i></i></span></li>
+                  <li data-ssid="VODAFONE_F49172" data-lv="1"><b>VODAFONE_F49172</b><small>WPA2</small><span class="sig" data-lv="1"><i></i><i></i><i></i><i></i></span></li>
                 </ul>
                 <div class="pwd" id="wifiPwd"><span>Şifre</span><i></i></div>
                 <p class="scr__note">Şifre yalnızca BLE üzerinden cihaza gider; telefonda saklanmaz.</p>
@@ -285,8 +285,8 @@
                 <h4>Kurulum tamam</h4>
                 <p class="scr__hint">Cihaz sunucuda <b>online</b></p>
                 <div class="ok-row"><span>Cihaz</span><b>MB-705D91DF948C</b></div>
-                <div class="ok-row"><span>Ağ</span><b>R12</b></div>
-                <div class="ok-row"><span>Sunucu</span><b id="srvAddr">10.185.37.210:8000</b></div>
+                <div class="ok-row"><span>Ağ</span><b>R12</b><span class="sig sig--sm" data-lv="3"><i></i><i></i><i></i><i></i></span></div>
+                <div class="ok-row"><span>Sunucu</span><b id="srvAddr">sunucu:8000</b></div>
                 <div class="btn-ui btn-ui--ghost">Panele git</div>
               </section>
 
@@ -318,12 +318,12 @@
       <div class="section__head">
         <p class="eyebrow">Saha raporu</p>
         <h2 class="h2">Hatalar <span class="grad">kayıt altında</span>.</h2>
-        <p class="section__sub">9 günde açılan 42 kaydın katman dağılımı, zaman içinde çözülme hızı ve atölyede kurulan düzen.</p>
+        <p class="section__sub">9 günde açılan 45 kaydın katman dağılımı, zaman içinde çözülme hızı ve atölyede kurulan düzen.</p>
       </div>
 
       <div class="stats">
-        <div class="stat"><strong>42</strong><span>kayıtlı hata</span></div>
-        <div class="stat"><strong>38</strong><span>tamamen çözüldü</span></div>
+        <div class="stat"><strong>45</strong><span>kayıtlı hata</span></div>
+        <div class="stat"><strong>41</strong><span>tamamen çözüldü</span></div>
         <div class="stat"><strong>3</strong><span>kısmen çözüldü</span></div>
         <div class="stat"><strong>1</strong><span>test bekliyor</span></div>
       </div>
@@ -338,20 +338,22 @@
           <li><b>Yanlış Wi-Fi şifresi</b><span>“Başarılı” görünmez; AUTH_FAIL → kurulum modu</span><em class="ok">geçti</em></li>
           <li><b>Bluetooth kapalı</b><span>Açıklayıcı ekran, tarama başlamaz</span><em class="ok">geçti</em></li>
           <li><b>Cihaz çevrimdışı</b><span>25 sn içinde online olmazsa hata ekranı</span><em class="ok">geçti</em></li>
+          <li><b>Sürüm penceresi</b><span>Commit geçmişi açılır, dış tık / Esc kapatır</span><em class="ok">geçti</em></li>
+          <li><b>Telefon dik konum</b><span>Kurulum bölümünde mockup yerden kalkar</span><em class="ok">geçti</em></li>
           <li><b>Uzun süreli alarm</b><span>Buzzer + Telegram + LCD aynı anda</span><em class="part">kısmi</em></li>
         </ul>
-        <p class="verify__note">Aynı senaryolar <code>HATA_KAYDI.json</code> içindeki 42 kaydın test notlarıyla eşleşir.</p>      </div>
+        <p class="verify__note">Aynı senaryolar <code>HATA_KAYDI.json</code> içindeki 45 kaydın test notlarıyla eşleşir.</p>      </div>
 
       <div class="build">
         <div class="build__copy">
           <p class="eyebrow">Üretim künyesi</p>
-          <h3 class="build__title">9 gün · 24,5 saat · 15.348 satır.</h3>
+          <h3 class="build__title">9 gün · 24,5 saat · 10.295 satır.</h3>
           <p class="build__text">
             Atölyede haftada 2 gün × 2 saat (4 oturum = 8 saat); evde 00:00–04:30 gecesi (4,5 saat) ve ardından 12 saatlik ek mesai. Toplam <b>24,5 saat</b>. Bu sürede LCD'siz, ESP32'siz bir prototipten çalışan BLE kurulumuna,
             Telegram botuna ve bu siteye kadar tüm hat kuruldu.
           </p>
           <p class="build__text build__text--mono">
-            Kotlin 4.079 · C++ 3.535 · JavaScript 3.470 · Python 832 · HTML/CSS 3.432 satır
+            Kotlin 2.060 · C++ 1.763 · JavaScript 2.387 · HTML/CSS 3.342 · Python 743 satır
           </p>
 
           <details class="build__details">
@@ -373,11 +375,11 @@
 
         <div class="build__grid">
           <div><strong>24,5</strong><span>toplam saat</span></div>
-          <div><strong>15.348</strong><span>satır kod</span></div>
-          <div><strong>4</strong><span>programlama dili</span></div>
+          <div><strong>10.295</strong><span>satır kod</span></div>
+          <div><strong>5</strong><span>dil / katman</span></div>
           <div><strong>15</strong><span>kütüphane</span></div>
           <div><strong>10</strong><span>atölye kurulumu</span></div>
-          <div><strong>21</strong><span>commit</span></div>
+          <div><strong>28</strong><span>commit</span></div>
         </div>
       </div>
 
@@ -385,7 +387,7 @@
         <figure class="chart-card">
           <figcaption>
             <h3>Katmana göre dağılım</h3>
-            <p>42 kaydın hangi katmanda oluştuğu</p>
+            <p>45 kaydın hangi katmanda oluştuğu</p>
           </figcaption>
           <div class="chart-box"><canvas id="chartLayer" height="320"></canvas></div>
         </figure>
@@ -397,7 +399,7 @@
           <div class="chart-box"><canvas id="chartTimeline" height="320"></canvas></div>
         </figure>
       </div>
-      <p class="footnote">Veriler <code>HATA_KAYDI.json</code>, git geçmişi ve atölye defterinden üretildi · son güncelleme 12.12.2026</p>
+      <p class="footnote">Veriler <code>HATA_KAYDI.json</code>, git geçmişi ve atölye defterinden üretildi · son güncelleme 13.12.2026</p>
     </div>
   </section>
 

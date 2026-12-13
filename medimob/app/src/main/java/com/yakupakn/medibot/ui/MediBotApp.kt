@@ -118,6 +118,9 @@ fun MediBotApp(
         }
         Screen.Completion -> {
             CompletionScreen(
+                deviceName = viewModel.selectedDevice?.name ?: "MediBot",
+                wifiSsid = viewModel.selectedWifiSsid,
+                serverUrl = viewModel.serverUrl,
                 onFinish = { viewModel.resetFlow() }
             )
         }

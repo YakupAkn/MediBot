@@ -6,15 +6,19 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bluetooth
+import androidx.compose.material.icons.filled.BluetoothSearching
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.yakupakn.medibot.data.BleDeviceItem
+import com.yakupakn.medibot.ui.components.SignalBars
+import com.yakupakn.medibot.ui.components.rssiLabel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -27,6 +31,9 @@ fun DeviceScanScreen(
     LaunchedEffect(Unit) {
         onStartScan()
     }
+
+    // En yakın cihaz (en güçlü RSSI) üstte.
+    val sorted = remember(devices) { devices.sortedByDescending { it.rssi } }
 
     Scaffold(
         topBar = {
@@ -90,9 +97,14 @@ fun DeviceScanScreen(
                 }
             } else {
                 Text(
-                    text = "Bulunan Cihazlar (${devices.size}):",
+                    text = "Bulunan Cihazlar (${devices.size})",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "Sinyal gücüne göre sıralı · en yakın üstte",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(modifier = Modifier.height(8.dp))
 
@@ -100,7 +112,7 @@ fun DeviceScanScreen(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    items(devices) { device ->
+                    items(sorted) { device ->
                         Card(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -133,11 +145,15 @@ fun DeviceScanScreen(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-                                Text(
-                                    text = "${device.rssi} dBm",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
+                                Column(horizontalAlignment = Alignment.End) {
+                                    SignalBars(device.rssi)
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        text = rssiLabel(device.rssi),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
                         }
                     }
