@@ -477,7 +477,8 @@ esp_err_t customProvHandler(uint32_t session_id, const uint8_t *in_buf, ssize_t 
   (void)session_id;
   (void)priv_data;
   if (in_buf && in_len > 0) {
-    String payload = String((char*)in_buf).substring(0, in_len);
+    // in_buf NUL sonlandırmalı DEĞİL: uzunluğu vererek oku (taşma/çöp veri yok).
+    String payload((const char*)in_buf, (unsigned int)in_len);
     JDOC(doc);
     if (!deserializeJson(doc, payload)) {
       String newUrl = doc["server_url"] | "";
@@ -570,6 +571,13 @@ void startProvisioningMode() {
   WiFi.mode(WIFI_OFF);
   delay(200);
 
+  // Kayitli eski agi initProvision'dan ONCE sil; aksi halde initProvision icindeki
+  // WiFi.STA.begin(false) eski aga baglanip tek radyoyu BLE'den calar (133 hatasi).
+  WiFi.setAutoReconnect(false);
+  WiFi.persistent(false);
+  esp_wifi_restore();
+  delay(300);
+
   WiFi.onEvent(SysProvEvent);
 
   // ESP32 core 3.x akisi:
@@ -582,15 +590,9 @@ void startProvisioningMode() {
   // deyip manager'i kapatiyor ve uygulama cihazi hic goremiyor.
   WiFiProv.initProvision(NETWORK_PROV_SCHEME_BLE, NETWORK_PROV_SCHEME_HANDLER_FREE_BTDM, true);
 
-  // ONEMLI: initProvision() icindeki WiFi.STA.begin(false), NVS'de kayitli eski
-  // aga otomatik baglanmaya calisir. Tek radyo BLE ile paylasildigi icin BLE
-  // baglantilari 133 (GATT_ERROR) ile duser. Otomatik baglanmayi kapat ve
-  // kayitli eski WiFi bilgisini sil.
-  WiFi.setAutoReconnect(false);
-  WiFi.persistent(false);
+  // initProvision() icindeki WiFi.STA.begin(false) tekrar acmis olabilir; kapat.
   WiFi.disconnect(true, true);
-  esp_wifi_restore();
-  delay(300);
+  delay(100);
 
   if (network_prov_mgr_endpoint_create("custom-config") != ESP_OK) {
     Serial.println("custom-config endpoint olusturulamadi!");
@@ -661,7 +663,16 @@ bool srvRegister() {
   if (deserializeJson(doc, resp)) return false;
   String key = doc["secret"] | "";
   String code = doc["code"] | "";
-  if (key.length() == 0) return false;
+  if (key.length() == 0) {
+    // Sunucu "anahtarını korudum" dediyse mevcut cihaz anahtarıyla devam et.
+    if (devKey.length() > 0 && code.length() > 0) {
+      srvCode = code;
+      srvPaired = false;
+      srvConflict = false;
+      return true;
+    }
+    return false;
+  }
   devKey = key;
   srvCode = code;
   srvPaired = false;

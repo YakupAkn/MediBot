@@ -549,7 +549,8 @@ def create_app(cfg, db, tg):
         return row
 
     @app.post("/register")
-    def register(body: RegisterIn, x_reg_key: str = Header(default="")):
+    def register(body: RegisterIn, x_reg_key: str = Header(default=""),
+                 x_device_key: str = Header(default="")):
         if not hmac.compare_digest(x_reg_key, str(cfg["reg_key"])):
             raise HTTPException(401, "yetkisiz")
         if not DEVICE_ID_RE.match(body.device_id):
@@ -557,6 +558,15 @@ def create_app(cfg, db, tg):
         row = db.one("SELECT * FROM devices WHERE device_id=?", (body.device_id,))
         if row and row["sahip_chat_id"] is not None:
             raise HTTPException(409, "cihaz zaten bağlı (önce /ayril)")
+        # Cihaz anahtarını hâlâ biliyorsa yeni anahtar üretip eskisini geçersiz
+        # kılmayalım: aynı anahtarı koru, yalnızca eşleştirme kodunu döndür.
+        if row and x_device_key and hmac.compare_digest(row["anahtar_hash"], sha(x_device_key)):
+            code = row["eslestirme_kodu"] or db.new_code()
+            db.q("UPDATE devices SET eslestirme_kodu=?, son_gorulme=? WHERE device_id=?",
+                 (code, int(time.time()), body.device_id))
+            activity("register", f"{body.device_id} yeniden kayıt (anahtar korundu)",
+                     device=body.device_id)
+            return {"secret": "", "code": code, "paired": False}
         secret, code = secrets.token_hex(16), db.new_code()
         if row:
             db.q("UPDATE devices SET anahtar_hash=?, eslestirme_kodu=?, son_gorulme=? "
@@ -661,12 +671,23 @@ def create_app(cfg, db, tg):
                 status_code=500)
 
     @app.get("/meds")
-    def meds_list(x_panel_key: str = Header(default="")):
-        """Mobil uygulama için salt okunur ilaç listesi."""
+    def meds_list(device_id: str = "", x_panel_key: str = Header(default="")):
+        """Mobil uygulama için salt okunur ilaç listesi.
+
+        device_id verilirse yalnızca o cihazın ilaçları döner (varsayılan ve
+        önerilen kullanım). Verilmezse panel uyumluluğu için tümü döner.
+        """
         pw = str(cfg.get("panel_pass") or cfg["reg_key"])
         if not hmac.compare_digest(x_panel_key.encode(), pw.encode()):
             raise HTTPException(401, "yetkisiz")
-        return {"meds": [medinfo(m) for m in db.all("SELECT * FROM meds ORDER BY ad")]}
+        did = (device_id or "").strip()
+        if did:
+            if not DEVICE_ID_RE.match(did):
+                raise HTTPException(422, "geçersiz device_id")
+            rows = db.all("SELECT * FROM meds WHERE device_id=? ORDER BY ad", (did,))
+        else:
+            rows = db.all("SELECT * FROM meds ORDER BY ad")
+        return {"meds": [medinfo(m) for m in rows]}
 
     @app.get("/device_status")
     def device_status(device_id: str = "", x_reg_key: str = Header(default="")):
@@ -718,7 +739,7 @@ def create_app(cfg, db, tg):
             cur = db.q("INSERT OR IGNORE INTO seen VALUES(?,?,?)",
                        (dev["device_id"], body.mid[:40], int(time.time())))
             if not cur.rowcount:
-                return {"ok": True, "message_id": None}
+                return {"ok": True, "message_id": None, "duplicate": True}
         if body.event and body.event.get("tur"):
             tur = str(body.event["tur"])[:20]
             etiket = str(body.event.get("etiket") or "")[:20]

@@ -27,7 +27,7 @@ CREATE TABLE IF NOT EXISTS offline(device_id TEXT PRIMARY KEY);
 """
 
 # ---------------- gizleme
-ARGS_OK = {"/sil", "/saat", "/esik", "/debug", "/sec", "/stok", "/ilacsil", "/yakin_cikar"}
+ARGS_OK = {"/sil", "/saat", "/esik", "/debug", "/sec", "/stok", "/ilacsil", "/yakin_cikar", "/wifi"}
 BARE_OK = ARGS_OK | {"/aldim", "/ertele", "/durum", "/bugun", "/liste", "/ekle", "/ayarlar",
                      "/wifi", "/debugtoggle", "/rapor", "/baglan", "/izle", "/davet", "/ayril",
                      "/iptal", "/help", "/start", "/yakinlar", "/ilaclar", "/admin",
@@ -52,8 +52,9 @@ def days_left(m):
 def medinfo(m):
     d = days_left(m)
     name, lead, _ = PRIO[m["oncelik"]]
+    bitis = "bugün" if d <= 0 else f"{dt.date.today() + dt.timedelta(days=d):%d.%m.%Y}"
     return {"ad": m["ad"], "oncelik": name, "stok": m["stok"], "gun": d, "az": d <= lead,
-            "bitis": f"{dt.date.today() + dt.timedelta(days=d):%d.%m.%Y}",
+            "bitis": bitis,
             "son": dt.datetime.fromtimestamp(m["son_alim"]).strftime("%d.%m %H:%M") if m["son_alim"] else "henüz yok"}
 
 
@@ -61,10 +62,14 @@ def summary(m):
     d = days_left(m)
     end = dt.date.today() + dt.timedelta(days=d)
     last = dt.datetime.fromtimestamp(m["son_alim"]).strftime("%d.%m %H:%M") if m["son_alim"] else "henüz yok"
+    kalan = "Stok bitti (bugün)" if m["stok"] <= 0 else (
+        "Tahmini bitiş: bugün (~0 gün)" if d <= 0 else f"Tahmini bitiş: {end:%d.%m.%Y} (~{d} gün)")
     s = (f"💊 {m['ad']} ({PRIO[m['oncelik']][0]})\nReçete: {m['recete']}\nStok: {m['stok']} adet\n"
-         f"Son alım: {last}\nTahmini bitiş: {end:%d.%m.%Y} (~{d} gün)")
-    if d <= PRIO[m["oncelik"]][1]:
+         f"Son alım: {last}\n{kalan}")
+    if d <= PRIO[m["oncelik"]][1] and m["stok"] > 0:
         s += "\n⚠️ Stoğun yakında bitebilir!"
+    elif m["stok"] <= 0:
+        s += "\n⛔ Stok bitti, eczaneden temin et."
     return s
 
 
