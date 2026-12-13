@@ -17,6 +17,7 @@ import sqlite3
 import threading
 import time
 from collections import deque
+from types import SimpleNamespace
 from typing import Optional
 
 import requests
@@ -24,7 +25,10 @@ import uvicorn
 from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.responses import HTMLResponse
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from pydantic import BaseModel
+
+from ilac import Meds, mask, medinfo
 
 log = logging.getLogger("medibot")
 
@@ -51,6 +55,8 @@ COMMANDS = [
     ("esik", "LDR eşik ayarı (90 sn)"), ("rapor", "Son 7 gün uyum raporu"),
     ("baglan", "Cihazı bağla: /baglan XXX-XXX"), ("davet", "Yakının için davet kodu"),
     ("izle", "Davet kodu ile bildirim al"), ("ayril", "Cihaz bağlantısını kaldır"),
+    ("ilaclar", "İlaçlar ve stok"), ("stok", "Stok güncelle: /stok 1 30"),
+    ("ilacsil", "İlaç sil: /ilacsil 1"),
     ("iptal", "Açık işlemi iptal et"), ("help", "Yardım"),
 ]
 
@@ -234,6 +240,7 @@ class Bot:
         self.cfg, self.db, self.tg = cfg, db, tg
         self.admin = int(cfg["admin_id"])
         self.fails = {}   # chat_id -> (hata sayisi, kilit bitisi)
+        self.meds = Meds(self)
 
     # -- yardimcilar
     def say(self, chat, text, kb=None):
@@ -272,14 +279,14 @@ class Bot:
                 return
             self.tg.answer_cb(cb["id"])
             name = (cb.get("from") or {}).get("first_name", "")
-            activity("telegram", cb.get("data") or "", who=name)
+            activity("telegram", mask(cb.get("data") or ""), who=name)
             self.handle_text(chat["id"], name, cb.get("data") or "")
             return
         m = upd.get("message")
         if not m or (m.get("chat") or {}).get("type") != "private" or not m.get("text"):
             return
         name = (m.get("from") or {}).get("first_name", "")
-        activity("telegram", m["text"], who=name)
+        activity("telegram", mask(m["text"]), who=name)
         self.handle_text(m["chat"]["id"], name, m["text"])
 
     def handle_text(self, chat, name, text):
@@ -288,6 +295,8 @@ class Bot:
             return
         text = (text or "").strip()[:200]
         if not text:
+            return
+        if self.meds.handle(chat, text):
             return
         cmd, _, arg = text.partition(" ")
         cmd = cmd.split("@")[0].lower() if cmd.startswith("/") else ""
@@ -520,10 +529,18 @@ class SendIn(BaseModel):
     viewer_text: Optional[str] = None      # yakinlara gidecek farkli metin
     edit_message_id: Optional[int] = None
     event: Optional[dict] = None           # {"tur": "alindi", "etiket": "Sabah"}
+    mid: Optional[str] = None              # tekrar gönderimi ayıklamak için
 
 
 def create_app(cfg, db, tg):
     app = FastAPI(title="MediBot")
+    meds = Meds(SimpleNamespace(db=db, tg=tg))
+    basic = HTTPBasic()
+
+    def panel(c: HTTPBasicCredentials = Depends(basic)):
+        pw = str(cfg.get("panel_pass") or cfg["reg_key"])
+        if not hmac.compare_digest(c.password.encode(), pw.encode()):
+            raise HTTPException(401, "yetkisiz", headers={"WWW-Authenticate": "Basic"})
 
     def auth(x_device_id: str = Header(...), x_device_key: str = Header(...)):
         row = db.one("SELECT * FROM devices WHERE device_id=?", (x_device_id,))
@@ -583,7 +600,7 @@ def create_app(cfg, db, tg):
             },
         }
 
-    @app.get("/devices")
+    @app.get("/devices", dependencies=[Depends(panel)])
     def devices():
         """Panele cihaz listesi. Gizli anahtar paylaşılmaz."""
         rows = db.all(
@@ -602,7 +619,7 @@ def create_app(cfg, db, tg):
             })
         return {"devices": out}
 
-    @app.get("/logs")
+    @app.get("/logs", dependencies=[Depends(panel)])
     def logs(limit: int = 60):
         """Paneldaki canlı akış: son Telegram / cihaz olayları."""
         limit = max(1, min(int(limit), 120))
@@ -610,7 +627,7 @@ def create_app(cfg, db, tg):
             items = list(ACTIVITY)
         return {"logs": items[-limit:][::-1]}
 
-    @app.get("/commands")
+    @app.get("/commands", dependencies=[Depends(panel)])
     def commands(limit: int = 8):
         """Son komutlar ve durumları."""
         limit = max(1, min(int(limit), 30))
@@ -624,14 +641,14 @@ def create_app(cfg, db, tg):
             out.append({
                 "id": r["id"],
                 "device": r["device_id"],
-                "text": r["komut"],
+                "text": mask(r["komut"]),
                 "at": r["zaman"],
                 "status": adlar.get(r["tamam"], "?"),
                 "who": r["ad"] or "",
             })
         return {"commands": out}
 
-    @app.get("/", response_class=HTMLResponse)
+    @app.get("/", response_class=HTMLResponse, dependencies=[Depends(panel)])
     def dashboard():
         """Basit sunucu paneli: durum, cihazlar ve kurulum adımları."""
         path = os.path.join(BASE_DIR, "dashboard.html")
@@ -642,6 +659,14 @@ def create_app(cfg, db, tg):
             return HTMLResponse(
                 "<h1>MediBot</h1><p>dashboard.html bulunamadı.</p>",
                 status_code=500)
+
+    @app.get("/meds")
+    def meds_list(x_panel_key: str = Header(default="")):
+        """Mobil uygulama için salt okunur ilaç listesi."""
+        pw = str(cfg.get("panel_pass") or cfg["reg_key"])
+        if not hmac.compare_digest(x_panel_key.encode(), pw.encode()):
+            raise HTTPException(401, "yetkisiz")
+        return {"meds": [medinfo(m) for m in db.all("SELECT * FROM meds ORDER BY ad")]}
 
     @app.get("/device_status")
     def device_status(device_id: str = "", x_reg_key: str = Header(default="")):
@@ -672,6 +697,10 @@ def create_app(cfg, db, tg):
             db.q("UPDATE queue SET tamam=1 WHERE device_id=? AND id<=? AND tamam=0", (did, ack))
         db.q("UPDATE queue SET tamam=2 WHERE device_id=? AND tamam=0 AND zaman<?",
              (did, now - int(cfg["command_ttl_s"])))
+        for r in db.all("SELECT id, komut FROM queue WHERE device_id=? AND tamam<>0 "
+                        "AND id>(SELECT COALESCE(MAX(id),0)-50 FROM queue)", (did,)):
+            if mask(r["komut"]) != r["komut"]:
+                db.q("UPDATE queue SET komut=? WHERE id=?", (mask(r["komut"]), r["id"]))
         rows = db.all("SELECT id, komut FROM queue WHERE device_id=? AND tamam=0 "
                       "ORDER BY id LIMIT 5", (did,))
         fresh = db.one("SELECT sahip_chat_id, eslestirme_kodu FROM devices WHERE device_id=?", (did,))
@@ -685,16 +714,28 @@ def create_app(cfg, db, tg):
         owner = fresh["sahip_chat_id"]
         if owner is None:
             raise HTTPException(409, "cihaz bağlı değil")
+        if body.mid:
+            cur = db.q("INSERT OR IGNORE INTO seen VALUES(?,?,?)",
+                       (dev["device_id"], body.mid[:40], int(time.time())))
+            if not cur.rowcount:
+                return {"ok": True, "message_id": None}
         if body.event and body.event.get("tur"):
             tur = str(body.event["tur"])[:20]
             etiket = str(body.event.get("etiket") or "")[:20]
             db.q("INSERT INTO events(device_id, tur, etiket, zaman) VALUES(?,?,?,?)",
                  (dev["device_id"], tur, etiket, int(time.time())))
+            meds.on_event(dev["device_id"], tur, etiket)
             activity("event", f"{tur} · {etiket}".strip(" ·"), device=dev["device_id"])
         if body.text:
             activity("device", body.text, device=dev["device_id"])
         mid = None
-        if body.text:
+        if body.mid and body.text and not body.edit_message_id:
+            # hemen cevap ver, Telegram'a arka plandaki kuyruk göndersin
+            meds.push(owner, body.text, body.kb)
+            if body.to == "all":
+                for v in db.viewers(dev["device_id"]):
+                    meds.push(v["chat_id"], body.viewer_text or body.text)
+        elif body.text:
             if body.edit_message_id:
                 ok = tg.edit(owner, body.edit_message_id, body.text)
                 mid = body.edit_message_id if ok else None
@@ -711,6 +752,22 @@ def create_app(cfg, db, tg):
         return {"ok": True, "message_id": mid}
 
     return app
+
+
+def worker(meds, stop):
+    last = 0
+    started = time.time()
+    while not stop.is_set():
+        try:
+            meds.flush(KB)
+            # açılışta cihazlara bağlanma süresi tanı
+            if time.time() - last > 60 and time.time() - started > 60:
+                last = time.time()
+                meds.check_offline()
+                meds.check_stock()
+        except Exception:
+            log.exception("arka plan işi")
+        stop.wait(1)
 
 
 def lan_ip() -> str:
@@ -734,6 +791,7 @@ def main():
         log.exception("komut menüsü ayarlanamadı")
     stop = threading.Event()
     threading.Thread(target=poll_loop, args=(tg, bot, stop), daemon=True).start()
+    threading.Thread(target=worker, args=(bot.meds, stop), daemon=True).start()
     port = int(cfg["port"])
     print(f"\nMediBot sunucusu hazır. ESP32'de sunucu adresi: http://{lan_ip()}:{port}\n")
     uvicorn.run(create_app(cfg, db, tg), host="0.0.0.0", port=port, log_level="warning")

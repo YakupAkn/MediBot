@@ -56,7 +56,18 @@ Telegram botu ile ESP32 cihazlar arasındaki köprü. Veritabanı (SQLite) bu bi
    - `bot_token`: BotFather'dan aldığın token
    - `admin_id`: senin sohbet ID'n (değişmez, yönetici sensin)
    - `reg_key`: cihazların kayıt olurken kullanacağı gizli anahtar (ESP32 ve Android uygulamasında aynısı kullanılır)
+   - `panel_pass`: panel (`/`), `/devices`, `/logs`, `/commands` ve `/meds` uçları için şifre. Boş bırakılırsa `reg_key` kullanılır.
 3. Çalıştır: `python server.py` (ekranda ESP32 için sunucu adresi yazar, örn. `http://192.168.1.20:8000`)
+
+### İlaç ve stok yönetimi (`ilac.py`)
+Telegram'dan ilaç kaydı ve stok takibi:
+- `/ekle` — adım adım ilaç ekle (ad, öncelik, reçete, stok, doz, günlük kullanım) veya alarm kur
+- `/ilaclar` — kayıtlı ilaçlar, stok ve tahmini bitiş tarihi
+- `/stok 1 30` — 1 numaralı ilacın stoğunu 30 yap
+- `/ilacsil 1` — 1 numaralı ilacı sil
+- Stok azalınca ve cihaz 5 dakika çevrimdışı kalınca otomatik Telegram uyarısı gider; yüksek öncelikli ilaç kaçırılırsa yakınlara da bildirilir.
+
+Android uygulamasında **İlaçlarım** ekranı aynı listeyi `GET /meds` üzerinden gösterir (panel şifresi ile).
 
 ---
 

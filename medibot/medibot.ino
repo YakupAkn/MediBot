@@ -733,6 +733,7 @@ bool flushOutbox(unsigned long now) {
 // evTur doluysa sunucu bunu olay olarak da kaydediyor (/rapor için)
 void queueSend(const String &text, const char *to, const char *kb, const String &viewerText, const char *evTur, const String &evEtiket) {
   String j = "{\"text\":\"" + jsonEscape(text) + "\",\"to\":\"" + to + "\"";
+  j += ",\"mid\":\"" + String(esp_random(), HEX) + String(esp_random(), HEX) + "\"";   // tekrar gönderim ayıklansın
   if (kb[0]) j += String(",\"kb\":\"") + kb + "\"";
   if (viewerText.length() > 0) j += ",\"viewer_text\":\"" + jsonEscape(viewerText) + "\"";
   if (evTur[0]) j += String(",\"event\":{\"tur\":\"") + evTur + "\",\"etiket\":\"" + jsonEscape(evEtiket) + "\"}";
@@ -1250,6 +1251,21 @@ void handleText(String text) {
       dialogState = DIALOG_WAIT_NAME;
       dialogLast = now;
       say("Alarm ismi? (örn. Sabah)\nVazgeçmek için /iptal");
+    }
+  } else if (text.startsWith("/alarmekle ")) {
+    String arg = text.substring(11);
+    int sp = arg.indexOf(' ');
+    uint8_t h = 0, m = 0;
+    bool ok = sp > 0 && parseTimeFlexible(arg.substring(0, sp), h, m);
+    bool dolu = false;
+    for (int i = 0; ok && i < alN; i++) if (alarms[i].h == h && alarms[i].m == m) dolu = true;
+    if (!ok) say("Alarm eklenemedi.");
+    else if (alN >= MAX_AL) say("Alarm listesi dolu. Önce /sil kullan.");
+    else if (dolu) say("Bu saatte alarm var. En az 1 dk farklı bir saat seç.");
+    else {
+      addAlarmRaw(h, m, arg.substring(sp + 1));
+      saveAlarms();
+      say("Kaydedildi.\n" + listAlarms());
     }
   } else if (text == "/sil" || text.startsWith("/sil ")) {
     String arg = text.substring(4);

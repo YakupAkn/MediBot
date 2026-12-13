@@ -1,6 +1,13 @@
 package com.yakupakn.medibot
 
 import android.os.Bundle
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
+import com.yakupakn.medibot.ui.screens.MedsScreen
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -36,7 +43,17 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    MediBotApp()
+                    var meds by remember { mutableStateOf(false) }
+                    Box(Modifier.fillMaxSize()) {
+                        if (meds) MedsScreen(onBack = { meds = false })
+                        else {
+                            MediBotApp()
+                            FilledTonalButton(
+                                onClick = { meds = true },
+                                modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(8.dp)
+                            ) { Text("İlaçlarım") }
+                        }
+                    }
                 }
             }
         }
