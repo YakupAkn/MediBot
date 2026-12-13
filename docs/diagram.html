@@ -597,7 +597,16 @@
       timeline.appendChild(li);
       if (tlCount) tlCount.textContent = `${i + 1} / ${scen.steps.length}`;
       timeline.querySelectorAll("li.on").forEach((x) => { if (x !== li) { x.classList.remove("on"); x.classList.add("done"); } });
-      li.scrollIntoView({ block: "nearest" });
+      // Yalnızca zaman çizelgesinin kendi içinde kaydır; sayfa yerinden oynamasın.
+      if (timeline.scrollHeight > timeline.clientHeight + 4) {
+        const pad = 6;
+        const top = li.offsetTop;
+        const bottom = top + li.offsetHeight;
+        const viewTop = timeline.scrollTop;
+        const viewBottom = viewTop + timeline.clientHeight;
+        if (top < viewTop + pad) timeline.scrollTop = Math.max(0, top - pad);
+        else if (bottom > viewBottom - pad) timeline.scrollTop = bottom - timeline.clientHeight + pad;
+      }
 
       setNodes(seg.a, seg.b);
       if (s.broken) {

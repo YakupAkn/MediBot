@@ -324,7 +324,7 @@
       "belirti": "3D kutu scroll ederken mikro ziplamalar yapiyor; metin akici ama sahne titriyor.",
       "kok_neden": "Her karede camFromKey iki kez cagrilip 4 vektor klonlaniyordu; ayrica kamera konumu ikinci kez lerp ediliyordu (hedefin gerisinde kalma).",
       "cozum": "Anahtarlar pencere oranina gore onbellege alindi, vektorler yeniden kullanildi, cift lerp kaldirildi.",
-      "dosya": "site/assets/js/scene.js",
+      "dosya": "docs/assets/js/scene.js",
       "durum": "cozuldu"
     },
     {
@@ -334,7 +334,7 @@
       "belirti": "Ozellikle entegre GPU'lu dizustunde sayfa kayarken 20 FPS altina dusuyor.",
       "kok_neden": "Cihaz guvenligi olmadan 2x piksel orani, PCFSoft golge ve tam cozunurluk bloom birlikte aciliyordu.",
       "cozum": "GPU sinifina gore kalite butcesi; 1.25x DPR, 512 golge, yarim cozunurluk bloom ve adaptif dusurme.",
-      "dosya": "site/assets/js/scene.js",
+      "dosya": "docs/assets/js/scene.js",
       "durum": "cozuldu"
     },
     {
@@ -344,7 +344,7 @@
       "belirti": "Inside bolumunde 9 etiket ayni anda aciliyor, okunmuyor.",
       "kok_neden": "Etiketler otomatik gorunur ve ekran kenarina yigiliyordu.",
       "cozum": "Etiketler yalnizca ilgili parca kartina hover/focus ile tek tek gosteriliyor.",
-      "dosya": "site/assets/js/scene.js",
+      "dosya": "docs/assets/js/scene.js",
       "durum": "cozuldu"
     },
     {
@@ -354,7 +354,7 @@
       "belirti": "LCD ve LED'ler parlak ama metal yuzeyler de parlaktan beyaza kaciyor.",
       "kok_neden": "Bloom esigi dusuk ve tum emissive olmayan yuzeyler esik ustunde kaliyordu.",
       "cozum": "Esik 0.9'a cikarildi, yalnizca gercek emissive yuzeyler bloom'a giriyor.",
-      "dosya": "site/assets/js/scene.js",
+      "dosya": "docs/assets/js/scene.js",
       "durum": "cozuldu"
     },
     {
@@ -364,7 +364,7 @@
       "belirti": "Telefonda dikey yerlesimde 3D kutu baslik ve paragrafi kapatiyor.",
       "kok_neden": "Kamera kadraji yalnizca masaustu icin ayarlanmisti; NDC ofseti yoktu.",
       "cozum": "cx/cy NDC parametreleri ve mobil icin ayri mdist/mcy degerleri eklendi.",
-      "dosya": "site/assets/js/scene.js",
+      "dosya": "docs/assets/js/scene.js",
       "durum": "cozuldu"
     },
     {
@@ -374,7 +374,7 @@
       "belirti": "Sayfa sonunda 3D kutu sag ust kosede kirpiliyor.",
       "kok_neden": "Footer anahtari cx/cy ve olcek degerleri masaustu kadrajina goreydi.",
       "cozum": "Footer icin kucultulmus dist ve sag ust cx/cy degerleri tanimlandi.",
-      "dosya": "site/assets/js/scene.js",
+      "dosya": "docs/assets/js/scene.js",
       "durum": "cozuldu"
     },
     {
@@ -384,7 +384,7 @@
       "belirti": "Sahne bazen bos geliyor; konsolda import map / 404 hatalari.",
       "kok_neden": "Kutuphane CDN'e bagimliydi; atolye ve yerel agda dis erisim kisitli.",
       "cozum": "Three.js r170 ve addons vendor/ altina alindi, importmap yerel yola cevrildi.",
-      "dosya": "site/vendor/",
+      "dosya": "docs/vendor/",
       "durum": "cozuldu"
     },
     {
@@ -394,7 +394,7 @@
       "belirti": "Errors bolumune her girisde grafikler bastan ciziliyor, sayfa kasıyor.",
       "kok_neden": "Chart olusturma scroll olayina bagliydi; her gecisde tekrar calisiyordu.",
       "cozum": "IntersectionObserver ile tek seferlik baslatma ve observer'i kapatma.",
-      "dosya": "site/assets/js/main.js",
+      "dosya": "docs/assets/js/main.js",
       "durum": "cozuldu"
     },
     {
@@ -404,7 +404,7 @@
       "belirti": "Sayfa kaydirirken islemci kullanimi yukseliyor, kaydirma gecikiyor.",
       "kok_neden": "Her scroll olayinda getBoundingClientRect tum bolumler icin tekrar hesaplaniyordu.",
       "cozum": "rAF ile tekilleme, passive listener ve onbelleklenen bolum olcumleri.",
-      "dosya": "site/assets/js/main.js",
+      "dosya": "docs/assets/js/main.js",
       "durum": "cozuldu"
     },
     {
@@ -434,7 +434,7 @@
       "belirti": "Parça listesinde bir bileşene gelince kutuda etiket çıkıyor, ancak fare aşağı kaydırınca veya bırakınca etiket (ör. 'LDR ışık sensörü · 34') ekranda sabit kalıyor; seçim kapanmıyor.",
       "kok_neden": "scene.js updateLabels() içinde 'etiket seçili değilse erken return' vardı. Bu yüzden setLabelSolo(null) çağrılsa bile önceki etiketin is-on sınıfı hiç kaldırılmıyordu. Ayrıca pointerup / scroll / pencere odağı kaybı olaylarında seçim temizlenmiyordu.",
       "cozum": "updateLabels() artık seçim yokken tüm etiketlerden is-on sınıfını kaldırıyor. main.js'e clearHover() eklendi; pointerup, scroll, window blur ve document pointerleave olaylarında seçim, vurgu ve 3D etiket birlikte kapatılıyor.",
-      "dosya": "site/assets/js/scene.js, site/assets/js/main.js",
+      "dosya": "docs/assets/js/scene.js, docs/assets/js/main.js",
       "durum": "cozuldu"
     },
     {
@@ -444,7 +444,7 @@
       "belirti": "Ust menudeki 'v2.1.21' dugmesine tiklaninca GitHub commit gecmisi penceresi (#gitPanel) acilmiyor; dugme tepki verse de icerik gorunmuyor.",
       "kok_neden": "Nav baglantisi './diagram.html' sayfa ici baglanti gibi islenip document.querySelector'a veriliyordu; bu bir SyntaxError firlatip main.js'in kalanini (surum penceresi, kurulum demosu, /health kontrolu) tamamen durduruyordu. Ayrica panel z-index 80'de kaliyordu ve hidden+animation gecisi guvenilir degildi.",
       "cozum": "Nav haritasi yalnizca '#' ile baslayan baglantilari alacak sekilde filtrelendi; panel .is-open sinifi + z-index 200 ile aciliyor, disari tiklama/Esc/odak yonetimi tamir edildi, commit listesi gercek gecmisle guncellendi.",
-      "dosya": "site/assets/js/main.js, site/assets/css/style.css, site/index.html",
+      "dosya": "docs/assets/js/main.js, docs/assets/css/style.css, docs/index.html",
       "durum": "cozuldu"
     },
     {
@@ -454,7 +454,7 @@
       "belirti": "Kurulum bolumunde telefonun yerden kalkip dik konuma gelmesi beklenirken yatay/egik kaliyor veya donus tamamlanmiyor.",
       "kok_neden": "IntersectionObserver tum #setup bolumunu threshold 0.25 ile izliyordu. Bolum viewport'tan cok uzun oldugu icin oran hic %25'e ulasmiyor, 'is-live' sinifi eklenmiyor ve telefon rotateX(66deg) yatik konumda kaliyordu.",
       "cozum": "Gozlemlenen eleman #setupDemo yapildi, esik [0, .12, .18, .4, .7] olarak ayarlandi. Demo en az %18 gorunur oldugunda telefon dik konuma kalkiyor, golgesi kuculuyor; bolumden cikinca tekrar iniyor.",
-      "dosya": "site/assets/js/main.js, site/assets/css/style.css",
+      "dosya": "docs/assets/js/main.js, docs/assets/css/style.css",
       "durum": "cozuldu"
     }
   ]
