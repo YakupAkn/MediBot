@@ -32,6 +32,7 @@ import com.yakupakn.medibot.ui.components.rssiLabel
 fun WifiSelectScreen(
     wifiList: List<WifiNetworkItem>,
     isScanning: Boolean,
+    scanError: String?,
     onRefreshWifi: () -> Unit,
     onWifiSubmitted: (String, String) -> Unit
 ) {
@@ -46,8 +47,17 @@ fun WifiSelectScreen(
     // En güçlü sinyal üstte: kullanıcı ilk gördüğü ağa bağlanma eğiliminde.
     val sorted = remember(wifiList) { wifiList.sortedByDescending { it.rssi } }
 
-    LaunchedEffect(Unit) {
-        if (wifiList.isEmpty() && !isScanning) onRefreshWifi()
+    // İlk açılışta ya da liste boş kaldığında bir kez otomatik tara.
+    // Böylece "Wi-Fi adını alamıyorum" durumunda kullanıcı müdahalesi gerekmez.
+    var autoRetried by remember { mutableStateOf(false) }
+    LaunchedEffect(isScanning, wifiList.size, scanError) {
+        if (!isScanning && wifiList.isEmpty() && !autoRetried) {
+            autoRetried = true
+            onRefreshWifi()
+        }
+    }
+    LaunchedEffect(wifiList.size) {
+        if (wifiList.isNotEmpty()) autoRetried = false
     }
 
     Scaffold(
@@ -104,9 +114,16 @@ fun WifiSelectScreen(
             if (!isScanning && sorted.isEmpty()) {
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    text = "Ağ bulunamadı. Cihaz yakında mı? Yenile'ye basıp tekrar dene.",
+                    text = scanError
+                        ?: "Ağ bulunamadı. Cihaz yakında mı? Yenile'ye basıp tekrar dene.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "İpucu: ESP32 yalnızca 2,4 GHz ağları görür. Ağ adını aşağıdan elle de girebilirsiniz.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.height(6.dp))
                 OutlinedButton(onClick = onRefreshWifi, modifier = Modifier.fillMaxWidth()) {

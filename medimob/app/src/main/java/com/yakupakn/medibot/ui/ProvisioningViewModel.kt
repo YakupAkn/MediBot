@@ -11,6 +11,7 @@ import com.yakupakn.medibot.data.ProvisioningStep
 import com.yakupakn.medibot.data.WifiNetworkItem
 import com.yakupakn.medibot.provisioning.MediBotProvisioner
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -78,8 +79,12 @@ class ProvisioningViewModel(application: Application) : AndroidViewModel(applica
     val isScanningBle: StateFlow<Boolean> = provisioner.isScanning
     val wifiList: StateFlow<List<WifiNetworkItem>> = provisioner.wifiList
     val isScanningWifi: StateFlow<Boolean> = provisioner.isScanningWifi
+    val wifiScanError: StateFlow<String?> = provisioner.wifiScanError
+    val verifySkipped: StateFlow<Boolean> = provisioner.verifySkipped
     val provisioningStep: StateFlow<ProvisioningStep> = provisioner.provisioningStep
     val provisioningError: StateFlow<ProvisioningError?> = provisioner.provisioningError
+
+    private var discoveryJob: Job? = null
 
     fun navigateTo(screen: Screen) {
         _currentScreen.value = screen
@@ -106,8 +111,9 @@ class ProvisioningViewModel(application: Application) : AndroidViewModel(applica
     }
 
     fun findServerAndStart() {
+        discoveryJob?.cancel()
         _discovery.value = DiscoveryState(running = true)
-        viewModelScope.launch {
+        discoveryJob = viewModelScope.launch {
             val url = MediApi.discover(serverUrl) { done, total ->
                 _discovery.value = DiscoveryState(running = true, scanned = done, total = total)
             }
@@ -149,6 +155,8 @@ class ProvisioningViewModel(application: Application) : AndroidViewModel(applica
     fun startProvisioning() {
         val device = selectedDevice ?: return
         _pairCode.value = null
+        // Filtrelenmiş ilaç listesi için cihaz kimliğini sakla.
+        if (deviceId.isNotBlank()) prefs.edit().putString("device_id", deviceId).apply()
         navigateTo(Screen.ProvisioningProgress)
         provisioner.startFullProvisioning(
             deviceItem = device,
@@ -177,7 +185,10 @@ class ProvisioningViewModel(application: Application) : AndroidViewModel(applica
     }
 
     fun resetFlow() {
-        provisioner.disconnect()
+        discoveryJob?.cancel()
+        discoveryJob = null
+        _discovery.value = DiscoveryState()
+        provisioner.resetState()
         selectedDevice = null
         popCode = ""
         selectedWifiSsid = ""

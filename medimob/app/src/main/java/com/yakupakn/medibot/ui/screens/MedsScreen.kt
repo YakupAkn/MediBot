@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.Medication
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
@@ -29,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import com.yakupakn.medibot.data.MediApi
 import com.yakupakn.medibot.data.MedItem
 import kotlinx.coroutines.launch
+import org.json.JSONArray
 
 private enum class LoadState { Idle, Searching, Loading, Ready, Error }
 
@@ -38,12 +40,14 @@ private enum class LoadState { Idle, Searching, Loading, Ready, Error }
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MedsScreen() {
+fun MedsScreen(onOpenAlarms: (String) -> Unit = {}) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("medibot", Context.MODE_PRIVATE) }
 
     var server by remember { mutableStateOf(prefs.getString("server", "") ?: "") }
     var key by remember { mutableStateOf(prefs.getString("key", MediApi.DEFAULT_REG_KEY) ?: MediApi.DEFAULT_REG_KEY) }
+    var panelKey by remember { mutableStateOf(prefs.getString("panel_key", "") ?: "") }
+    val deviceId = remember { prefs.getString("device_id", "") ?: "" }
 
     var meds by remember { mutableStateOf<List<MedItem>>(emptyList()) }
     var state by remember { mutableStateOf(LoadState.Idle) }
@@ -71,7 +75,12 @@ fun MedsScreen() {
                         return@launch
                     }
                 }
-                meds = MediApi.meds(base, key)
+                meds = MediApi.meds(base, panelKey.ifBlank { key }, deviceId.ifBlank { null })
+                // Alarm etiketi seçimi için ilaç adlarını önbelleğe al.
+                prefs.edit().putString(
+                    "med_names",
+                    JSONArray(meds.map { it.ad }).toString()
+                ).apply()
                 state = LoadState.Ready
             } catch (e: Exception) {
                 state = LoadState.Error
@@ -130,7 +139,9 @@ fun MedsScreen() {
                                     modifier = Modifier.padding(bottom = 2.dp)
                                 )
                             }
-                            items(meds, key = { it.ad }) { m -> MedCard(m) }
+                            items(meds, key = { it.ad }) { m ->
+                                MedCard(m, onAlarm = { onOpenAlarms(m.ad) })
+                            }
                         }
                     }
                 }
@@ -153,6 +164,7 @@ fun MedsScreen() {
     if (showSettings) {
         var urlIn by remember { mutableStateOf(server) }
         var keyIn by remember { mutableStateOf(key) }
+        var panelIn by remember { mutableStateOf(panelKey) }
         AlertDialog(
             onDismissRequest = { showSettings = false },
             title = { Text("Sunucu ayarı") },
@@ -178,7 +190,15 @@ fun MedsScreen() {
                     OutlinedTextField(
                         value = keyIn,
                         onValueChange = { keyIn = it },
-                        label = { Text("Kayıt anahtarı") },
+                        label = { Text("Kayıt anahtarı (cihaz)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = panelIn,
+                        onValueChange = { panelIn = it },
+                        label = { Text("Panel şifresi (ilaç listesi)") },
+                        supportingText = { Text("Boşsa kayıt anahtarı kullanılır.") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -188,7 +208,12 @@ fun MedsScreen() {
                 TextButton(onClick = {
                     server = MediApi.normalizeBase(urlIn)
                     key = keyIn.trim().ifBlank { MediApi.DEFAULT_REG_KEY }
-                    prefs.edit().putString("server", server).putString("key", key).apply()
+                    panelKey = panelIn.trim()
+                    prefs.edit()
+                        .putString("server", server)
+                        .putString("key", key)
+                        .putString("panel_key", panelKey)
+                        .apply()
                     showSettings = false
                     load()
                 }) { Text("Kaydet") }
@@ -203,7 +228,7 @@ fun MedsScreen() {
 // ------------------------------------------------------------------ kartlar
 
 @Composable
-private fun MedCard(m: MedItem) {
+private fun MedCard(m: MedItem, onAlarm: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val accent = priorityColor(m.oncelik, scheme)
     val shape = RoundedCornerShape(16.dp)
@@ -298,6 +323,17 @@ private fun MedCard(m: MedItem) {
                         color = scheme.error
                     )
                 }
+            }
+
+            Spacer(Modifier.height(6.dp))
+            TextButton(onClick = onAlarm, modifier = Modifier.align(Alignment.End)) {
+                Icon(
+                    imageVector = Icons.Default.Alarm,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(6.dp))
+                Text("Bu ilaç için alarm kur")
             }
         }
     }

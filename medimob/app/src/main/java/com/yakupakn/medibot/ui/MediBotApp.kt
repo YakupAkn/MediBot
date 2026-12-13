@@ -67,6 +67,8 @@ fun MediBotApp(
     val isScanningBle by viewModel.isScanningBle.collectAsState()
     val wifiList by viewModel.wifiList.collectAsState()
     val isScanningWifi by viewModel.isScanningWifi.collectAsState()
+    val wifiScanError by viewModel.wifiScanError.collectAsState()
+    val verifySkipped by viewModel.verifySkipped.collectAsState()
     val provisioningStep by viewModel.provisioningStep.collectAsState()
     val provisioningError by viewModel.provisioningError.collectAsState()
     val discovery by viewModel.discovery.collectAsState()
@@ -99,6 +101,7 @@ fun MediBotApp(
             WifiSelectScreen(
                 wifiList = wifiList,
                 isScanning = isScanningWifi,
+                scanError = wifiScanError,
                 onRefreshWifi = { viewModel.scanWifi() },
                 onWifiSubmitted = { ssid, pass -> viewModel.setWifiCredentials(ssid, pass) }
             )
@@ -134,6 +137,7 @@ fun MediBotApp(
                 wifiSsid = viewModel.selectedWifiSsid,
                 serverUrl = viewModel.serverUrl,
                 pairCode = pairCode,
+                verified = !verifySkipped,
                 onRefreshCode = { viewModel.refreshPairCode() },
                 onOpenMeds = onOpenMeds,
                 onFinish = { viewModel.resetFlow() }

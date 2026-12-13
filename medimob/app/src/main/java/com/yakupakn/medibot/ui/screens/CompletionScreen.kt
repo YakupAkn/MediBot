@@ -44,6 +44,7 @@ fun CompletionScreen(
     wifiSsid: String = "",
     serverUrl: String = "",
     pairCode: String? = null,
+    verified: Boolean = true,
     onRefreshCode: () -> Unit = {},
     onOpenMeds: () -> Unit = {},
     onFinish: () -> Unit
@@ -87,9 +88,11 @@ fun CompletionScreen(
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "Cihaz Wi-Fi'ye bağlandı ve sunucuya ulaştı.",
+                        text = if (verified) "Cihaz Wi-Fi'ye bağlandı ve sunucuya ulaştı."
+                        else "Cihaz kuruldu ancak sunucu bağlantısı doğrulanamadı.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = if (verified) MaterialTheme.colorScheme.onSurfaceVariant
+                        else MaterialTheme.colorScheme.error
                     )
                 }
             }

@@ -5,6 +5,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.Inet4Address
@@ -82,10 +83,12 @@ object MediApi {
         }
     }
 
-    fun meds(base: String, key: String, timeoutMs: Int = 6000): List<MedItem> {
+    fun meds(base: String, key: String, deviceId: String? = null, timeoutMs: Int = 6000): List<MedItem> {
         var c: HttpURLConnection? = null
         try {
-            c = conn("$base/meds", timeoutMs)
+            val path = if (!deviceId.isNullOrBlank())
+                "$base/meds?device_id=${URLEncoder.encode(deviceId, "UTF-8")}" else "$base/meds"
+            c = conn(path, timeoutMs)
             c.setRequestProperty("X-Panel-Key", key)
             val code = c.responseCode
             if (code == 401) throw IllegalStateException("Anahtar yanlış")
@@ -126,9 +129,24 @@ object MediApi {
 
     // -------------------------------------------------------------- kesif
 
+    private val discoverMutex = kotlinx.coroutines.sync.Mutex()
+
+    /** Bilinen adresten port çıkar; yoksa MediBot varsayılanı 8000. */
+    private fun portOf(base: String, fallback: Int = 8000): Int {
+        if (base.isBlank()) return fallback
+        return try {
+            val p = java.net.URI(base).port
+            if (p > 0) p else fallback
+        } catch (_: Exception) {
+            fallback
+        }
+    }
+
     /** Telefonun bağlı olduğu /24 ağlarındaki tüm aday IP'ler. */
-    private fun localCandidates(): List<String> {
+    private fun localCandidates(base: String): List<String> {
         val out = LinkedHashSet<String>()
+        val port = portOf(base)
+        val scheme = if (base.startsWith("https://")) "https" else "http"
         val virtual = listOf("vbox", "virtual", "vmware", "hyper-v", "vethernet", "tun", "tap", "docker", "wsl")
         try {
             for (nif in NetworkInterface.getNetworkInterfaces()) {
@@ -144,7 +162,7 @@ object MediApi {
                     if (prefix == "127.0.0" || prefix == "169.254.0") continue
                     for (i in 1..254) {
                         val cand = "$prefix.$i"
-                        if (cand != ip) out.add("http://$cand:8000")
+                        if (cand != ip) out.add("$scheme://$cand:$port")
                     }
                 }
             }
@@ -155,35 +173,37 @@ object MediApi {
 
     /**
      * Sunucuyu bulur. Önce bilinen adres, sonra ağ taraması.
-     * [onProgress] (taranan, toplam) bildirir.
+     * [onProgress] (taranan, toplam) bildirir. Aynı anda tek keşif çalışır.
      */
     suspend fun discover(
         known: String?,
         onProgress: (Int, Int) -> Unit = { _, _ -> },
     ): String? = withContext(Dispatchers.IO) {
-        val knownBase = normalizeBase(known)
-        if (knownBase.isNotEmpty() && health(knownBase)) {
-            onProgress(1, 1)
-            return@withContext knownBase
-        }
-
-        val candidates = localCandidates()
-        if (candidates.isEmpty()) return@withContext null
-
-        var scanned = 0
-        for (chunk in candidates.chunked(64)) {
-            val hits = coroutineScope {
-                chunk.map { base ->
-                    async { if (health(base, 700)) base to deviceCount(base, 700) else null }
-                }.awaitAll().filterNotNull()
+        discoverMutex.withLock {
+            val knownBase = normalizeBase(known)
+            if (knownBase.isNotEmpty() && health(knownBase)) {
+                onProgress(1, 1)
+                return@withLock knownBase
             }
-            scanned += chunk.size
-            onProgress(scanned, candidates.size)
-            if (hits.isNotEmpty()) {
-                // En çok cihazı olan sunucu en olası hedef.
-                return@withContext hits.maxByOrNull { it.second }?.first
+
+            val candidates = localCandidates(knownBase)
+            if (candidates.isEmpty()) return@withLock null
+
+            var scanned = 0
+            for (chunk in candidates.chunked(64)) {
+                val hits = coroutineScope {
+                    chunk.map { base ->
+                        async { if (health(base, 700)) base to deviceCount(base, 700) else null }
+                    }.awaitAll().filterNotNull()
+                }
+                scanned += chunk.size
+                onProgress(scanned, candidates.size)
+                if (hits.isNotEmpty()) {
+                    // En çok cihazı olan sunucu en olası hedef.
+                    return@withLock hits.maxByOrNull { it.second }?.first
+                }
             }
+            null
         }
-        null
     }
 }

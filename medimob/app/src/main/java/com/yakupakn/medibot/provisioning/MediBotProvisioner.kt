@@ -40,6 +40,7 @@ import kotlin.coroutines.resume
 class MediBotProvisioner(private val context: Context) {
 
     private val TAG_SELFTEST = "MediBotSelfTest"
+    private val WIFI_SCAN_TIMEOUT_MS = 25_000L
 
     private val provisionManager: ESPProvisionManager = ESPProvisionManager.getInstance(context.applicationContext)
     private var currentEspDevice: ESPDevice? = null
@@ -56,6 +57,14 @@ class MediBotProvisioner(private val context: Context) {
     private val _isScanningWifi = MutableStateFlow(false)
     val isScanningWifi: StateFlow<Boolean> = _isScanningWifi.asStateFlow()
 
+    /** Son Wi-Fi taramasının kullanıcıya gösterilecek hata mesajı (yoksa null). */
+    private val _wifiScanError = MutableStateFlow<String?>(null)
+    val wifiScanError: StateFlow<String?> = _wifiScanError.asStateFlow()
+
+    /** Sunucu bilgisi olmadığı için doğrulama atlandıysa true. */
+    private val _verifySkipped = MutableStateFlow(false)
+    val verifySkipped: StateFlow<Boolean> = _verifySkipped.asStateFlow()
+
     private val _provisioningStep = MutableStateFlow(ProvisioningStep.IDLE)
     val provisioningStep: StateFlow<ProvisioningStep> = _provisioningStep.asStateFlow()
 
@@ -63,6 +72,8 @@ class MediBotProvisioner(private val context: Context) {
     val provisioningError: StateFlow<ProvisioningError?> = _provisioningError.asStateFlow()
 
     private var timeoutJob: Job? = null
+    private var connectJob: Job? = null
+    private var wifiScanJob: Job? = null
     private val scope = CoroutineScope(Dispatchers.Main)
 
     private var verifyStarted = false
@@ -116,18 +127,49 @@ class MediBotProvisioner(private val context: Context) {
         onSuccess: (List<WifiNetworkItem>) -> Unit,
         onError: (ProvisioningError) -> Unit
     ) {
+        // Aynı anda iki tarama/bağlantı denemesi GATT 133 üretir; öncekini kapat.
+        wifiScanJob?.cancel()
+        connectJob?.cancel()
+        disconnect()
+        stopBleScan()
+
         _isScanningWifi.value = true
+        _wifiScanError.value = null
         _wifiList.value = emptyList()
+
+        var finished = false
+
+        fun fail(err: ProvisioningError) {
+            if (finished) return
+            finished = true
+            _isScanningWifi.value = false
+            _wifiScanError.value = err.message
+            onError(err)
+        }
+
+        fun succeed(list: List<WifiNetworkItem>) {
+            if (finished) return
+            finished = true
+            _isScanningWifi.value = false
+            _wifiScanError.value = if (list.isEmpty()) ProvisioningError.NoWifiFound.message else null
+            _wifiList.value = list
+            onSuccess(list)
+        }
 
         connectAndPrepareDevice(deviceItem, pop,
             onConnected = { espDevice ->
+                if (finished) {
+                    try { espDevice.disconnectDevice() } catch (_: Exception) {}
+                    return@connectAndPrepareDevice
+                }
                 espDevice.scanNetworks(object : WiFiScanListener {
                     override fun onWifiListReceived(wifiList: ArrayList<WiFiAccessPoint>?) {
-                        _isScanningWifi.value = false
                         val list = wifiList?.map { ap ->
                             val ssidStr = try { ap.wifiName ?: "" } catch (e: Exception) { "" }
                             val rssiVal = try { ap.rssi } catch (e: Exception) { -60 }
-                            val isSec = try { ap.wifiName.isNotEmpty() } catch (e: Exception) { true }
+                            // wifi_auth_mode_t: 0 = OPEN. Önceden wifiName doluluğu
+                            // kontrol ediliyordu; bu yüzden açık ağlar da kilitli görünüyordu.
+                            val isSec = try { ap.security != 0 } catch (e: Exception) { true }
                             WifiNetworkItem(
                                 ssid = ssidStr,
                                 rssi = rssiVal,
@@ -135,21 +177,21 @@ class MediBotProvisioner(private val context: Context) {
                             )
                         }?.filter { it.ssid.isNotEmpty() }?.distinctBy { it.ssid } ?: emptyList()
 
-                        _wifiList.value = list
-                        onSuccess(list)
+                        succeed(list)
                     }
 
                     override fun onWiFiScanFailed(e: Exception?) {
-                        _isScanningWifi.value = false
-                        val err = mapExceptionToError(e)
-                        onError(err)
+                        fail(mapExceptionToError(e))
                     }
                 })
+
+                // ESP32 yanıt vermezse ekran sonsuza kadar "tarıyor" kalmasın.
+                wifiScanJob = scope.launch {
+                    delay(WIFI_SCAN_TIMEOUT_MS)
+                    fail(ProvisioningError.Timeout)
+                }
             },
-            onError = { err ->
-                _isScanningWifi.value = false
-                onError(err)
-            }
+            onError = { err -> fail(err) }
         )
     }
 
@@ -286,6 +328,10 @@ class MediBotProvisioner(private val context: Context) {
         onError: (ProvisioningError) -> Unit
     ) {
         stopBleScan()
+        // Önceki denemeden kalan cihazı kapat: aksi halde iki GATT istemcisi
+        // aynı anda açık kalır ve 133/GATT_ERROR riski doğar.
+        disconnect()
+        connectJob?.cancel()
 
         // ONEMLI: ESP32 Arduino WiFiProv, UUID'yi 128-bit dizi olarak little-endian
         // veriyor; IDF bunu ters cevirip 021a9004-0382-4aea-bff4-6b3f1c5adfb4 olarak
@@ -296,7 +342,7 @@ class MediBotProvisioner(private val context: Context) {
             "0000ffff-0000-1000-8000-00805f9b34fb"
         )
 
-        scope.launch {
+        connectJob = scope.launch {
             // Tarama tamamen dursun; tarama acikken connect denemesi 133 veriyor.
             delay(800)
 
@@ -354,6 +400,11 @@ class MediBotProvisioner(private val context: Context) {
     ) {
         _provisioningStep.value = ProvisioningStep.CONNECTING_BLE
         _provisioningError.value = null
+        _wifiScanError.value = null
+        _verifySkipped.value = false
+        wifiScanJob?.cancel()
+        wifiScanJob = null
+        _isScanningWifi.value = false
         verifyStarted = false
         provisionStartEpoch = System.currentTimeMillis() / 1000
         provisionDeviceId = deviceItem.name.removePrefix("PROV_").trim()
@@ -390,21 +441,45 @@ class MediBotProvisioner(private val context: Context) {
         _provisioningStep.value = ProvisioningStep.APPLYING_CONFIG
 
         if (provisionServerUrl.isBlank() || provisionRegKey.isBlank()) {
-            // Sunucu bilgisi yoksa dogrulama yapilamaz; eski davranis.
+            // Sunucu bilgisi yoksa doğrulama yapılamaz. Bu durumu "doğrulandı"
+            // gibi gösterme; tamamlanma ekranında ayrıca uyarıyoruz.
+            _verifySkipped.value = true
             finishSuccess()
             return
         }
 
         scope.launch {
-            val deadline = System.currentTimeMillis() + 25000
+            // Cihaz Wi-Fi'ye bağlanıp ilk /poll isteğini atana kadar bekle.
+            // 25 sn, yavaş DHCP + ESP.restart durumlarında yetersiz kalıyordu.
+            val deadline = System.currentTimeMillis() + 45_000
+            var serverReachable = false
             while (System.currentTimeMillis() < deadline) {
+                if (!serverReachable && checkServerHealth()) serverReachable = true
                 if (checkServerOnline()) {
                     finishSuccess()
                     return@launch
                 }
                 delay(2000)
             }
-            failProvisioning(failError)
+            // Şifre doğru ama sunucuya hiç ulaşılamadıysa "şifre hatalı" demek
+            // yanıltıcı olur; ayrı hata göster.
+            if (!serverReachable) failProvisioning(ProvisioningError.ServerUnreachable)
+            else failProvisioning(failError)
+        }
+    }
+
+    /** Sunucu ayakta mı? (reg_key'den bağımsız, ağ erişimi testi) */
+    private suspend fun checkServerHealth(): Boolean = withContext(Dispatchers.IO) {
+        try {
+            val conn = (URL("$provisionServerUrl/health").openConnection() as HttpURLConnection)
+            conn.connectTimeout = 3000
+            conn.readTimeout = 3000
+            val code = conn.responseCode
+            val body = if (code == 200) conn.inputStream.bufferedReader().readText() else ""
+            conn.disconnect()
+            code == 200 && JSONObject(body).optBoolean("ok", false)
+        } catch (_: Exception) {
+            false
         }
     }
 
@@ -524,6 +599,23 @@ class MediBotProvisioner(private val context: Context) {
         _provisioningError.value = error
         _provisioningStep.value = ProvisioningStep.FAILED
         disconnect()
+    }
+
+    /** Akış sıfırlanırken tüm akış durumunu temizler (eski hata/ liste kalmasın). */
+    fun resetState() {
+        cancelTimeoutTimer()
+        wifiScanJob?.cancel()
+        wifiScanJob = null
+        connectJob?.cancel()
+        connectJob = null
+        disconnect()
+        verifyStarted = false
+        _provisioningStep.value = ProvisioningStep.IDLE
+        _provisioningError.value = null
+        _verifySkipped.value = false
+        _isScanningWifi.value = false
+        _wifiScanError.value = null
+        _wifiList.value = emptyList()
     }
 
     fun disconnect() {

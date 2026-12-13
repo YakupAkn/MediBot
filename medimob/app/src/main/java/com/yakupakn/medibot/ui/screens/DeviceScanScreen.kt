@@ -29,7 +29,7 @@ fun DeviceScanScreen(
     onSelectDevice: (BleDeviceItem) -> Unit
 ) {
     LaunchedEffect(Unit) {
-        onStartScan()
+        if (devices.isEmpty() && !isScanning) onStartScan()
     }
 
     // En yakın cihaz (en güçlü RSSI) üstte.
