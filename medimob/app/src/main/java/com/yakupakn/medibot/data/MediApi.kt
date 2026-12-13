@@ -129,9 +129,12 @@ object MediApi {
     /** Telefonun bağlı olduğu /24 ağlarındaki tüm aday IP'ler. */
     private fun localCandidates(): List<String> {
         val out = LinkedHashSet<String>()
+        val virtual = listOf("vbox", "virtual", "vmware", "hyper-v", "vethernet", "tun", "tap", "docker", "wsl")
         try {
             for (nif in NetworkInterface.getNetworkInterfaces()) {
                 if (!nif.isUp || nif.isLoopback) continue
+                val name = (nif.displayName ?: "").lowercase()
+                if (virtual.any { name.contains(it) }) continue
                 for (addr in nif.inetAddresses) {
                     if (addr !is Inet4Address || addr.isLoopbackAddress) continue
                     val ip = addr.hostAddress?.substringBefore('%') ?: continue
@@ -139,7 +142,6 @@ object MediApi {
                     if (parts.size != 4) continue
                     val prefix = "${parts[0]}.${parts[1]}.${parts[2]}"
                     if (prefix == "127.0.0" || prefix == "169.254.0") continue
-                    // .1'den .254'e kadar dene, kendi IP'mizi atla
                     for (i in 1..254) {
                         val cand = "$prefix.$i"
                         if (cand != ip) out.add("http://$cand:8000")
