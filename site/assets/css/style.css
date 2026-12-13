@@ -1184,6 +1184,14 @@ main { position: relative; z-index: 1; pointer-events: none; }
   color: var(--faint);
 }
 
+.footer__links { display: flex; gap: 18px; flex-wrap: wrap; }
+.footer__links a {
+  color: var(--ink-soft);
+  text-decoration: none;
+  transition: color .25s;
+}
+.footer__links a:hover { color: #3ff0c4; }
+
 /* ---------- GÃ¶rÃ¼nÃ¼rken yÃ¼kselme ---------- */
 
 .reveal {
