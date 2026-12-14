@@ -28,8 +28,11 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.yakupakn.medibot.data.MediApi
+import com.yakupakn.medibot.data.MediPrefs
 import com.yakupakn.medibot.data.MedItem
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 
 private enum class LoadState { Idle, Searching, Loading, Ready, Error }
@@ -44,15 +47,16 @@ fun MedsScreen(onOpenAlarms: (String) -> Unit = {}) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("medibot", Context.MODE_PRIVATE) }
 
-    var server by remember { mutableStateOf(prefs.getString("server", "") ?: "") }
-    var key by remember { mutableStateOf(prefs.getString("key", MediApi.DEFAULT_REG_KEY) ?: MediApi.DEFAULT_REG_KEY) }
+    var server by remember { mutableStateOf(MediPrefs.server(context)) }
+    var key by remember { mutableStateOf(MediPrefs.regKey(context)) }
     var panelKey by remember { mutableStateOf(prefs.getString("panel_key", "") ?: "") }
-    val deviceId = remember { prefs.getString("device_id", "") ?: "" }
 
     var meds by remember { mutableStateOf<List<MedItem>>(emptyList()) }
     var state by remember { mutableStateOf(LoadState.Idle) }
     var message by remember { mutableStateOf("") }
     var showSettings by remember { mutableStateOf(false) }
+    var showAllDevices by remember { mutableStateOf(false) }
+    var deviceId by remember { mutableStateOf(MediPrefs.deviceId(context)) }
 
     val scope = rememberCoroutineScope()
 
@@ -60,23 +64,53 @@ fun MedsScreen(onOpenAlarms: (String) -> Unit = {}) {
         scope.launch {
             state = LoadState.Loading
             message = ""
+            deviceId = MediPrefs.deviceId(context)
+            key = MediPrefs.regKey(context)
             try {
-                var base = MediApi.normalizeBase(server)
-                if (base.isEmpty() || !MediApi.health(base)) {
-                    state = LoadState.Searching
-                    val found = MediApi.discover(base)
-                    if (found != null) {
-                        base = found
-                        server = found
-                        prefs.edit().putString("server", found).apply()
-                    } else {
-                        state = LoadState.Error
-                        message = "Sunucu bulunamadı. Bilgisayarda server.py açık mı?"
-                        return@launch
+                // Ağ işleri IO thread'inde: ana thread'de HTTP yasak.
+                var fellBack = false
+                val res = withContext(Dispatchers.IO) {
+                    var base = MediApi.normalizeBase(server)
+                    var ok = base.isNotEmpty() && MediApi.health(base)
+                    if (!ok) {
+                        val found = MediApi.discover(base)
+                        if (found != null) {
+                            base = found
+                            ok = true
+                        }
                     }
+                    if (!ok) return@withContext null
+
+                    val panel = panelKey.ifBlank { key }
+                    val filter = if (showAllDevices) null else deviceId.ifBlank { null }
+                    val list = try {
+                        MediApi.meds(base, panel, filter)
+                    } catch (e: IllegalStateException) {
+                        // Cihaz kimliği sunucuda yoksa tüm listeye düş ve bunu söyle.
+                        if (filter != null && (e.message?.contains("geçersiz") == true ||
+                                e.message?.contains("yetkisiz") == true)) {
+                            fellBack = true
+                            MediApi.meds(base, panel, null)
+                        } else {
+                            throw e
+                        }
+                    }
+                    list to base
                 }
-                meds = MediApi.meds(base, panelKey.ifBlank { key }, deviceId.ifBlank { null })
-                // Alarm etiketi seçimi için ilaç adlarını önbelleğe al.
+
+                if (res == null) {
+                    state = LoadState.Error
+                    message = "Sunucu bulunamadı. Bilgisayarda server.py açık mı?"
+                    return@launch
+                }
+
+                val (list, base) = res
+                meds = list
+                if (fellBack) showAllDevices = true
+                if (base != server) {
+                    server = base
+                    prefs.edit().putString("server", base).apply()
+                }
                 prefs.edit().putString(
                     "med_names",
                     JSONArray(meds.map { it.ad }).toString()
@@ -84,7 +118,13 @@ fun MedsScreen(onOpenAlarms: (String) -> Unit = {}) {
                 state = LoadState.Ready
             } catch (e: Exception) {
                 state = LoadState.Error
-                message = e.message ?: "Bağlantı hatası"
+                message = when {
+                    e.message?.contains("Panel anahtarı") == true ->
+                        "Panel anahtarı reddedildi. Ayarlar'dan panel şifresini gir."
+                    e.message?.contains("geçersiz") == true ->
+                        "Cihaz kimliği geçersiz. Cihazı yeniden kur."
+                    else -> e.message ?: "Bağlantı hatası"
+                }
             }
         }
     }

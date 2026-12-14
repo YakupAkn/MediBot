@@ -11,6 +11,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.yakupakn.medibot.data.MediPrefs
 import com.yakupakn.medibot.ui.screens.*
 
 private fun isBluetoothEnabled(context: Context): Boolean {
@@ -28,10 +29,16 @@ private fun isBluetoothEnabled(context: Context): Boolean {
 @Composable
 fun MediBotApp(
     onOpenMeds: () -> Unit = {},
+    onOpenAlarms: () -> Unit = {},
     viewModel: ProvisioningViewModel = viewModel()
 ) {
     val context = LocalContext.current
     var btEnabled by remember { mutableStateOf(isBluetoothEnabled(context)) }
+
+    // Kurulum tamamlanmışsa doğrudan "Cihazım" ekranı açılır.
+    var forceScan by remember { mutableStateOf(false) }
+    var refreshTick by remember { mutableIntStateOf(0) }
+    var provisioned by remember { mutableStateOf(MediPrefs.isProvisioned(context)) }
 
     DisposableEffect(Unit) {
         val receiver = object : BroadcastReceiver() {
@@ -46,6 +53,27 @@ fun MediBotApp(
     val enableBtLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { btEnabled = isBluetoothEnabled(context) }
+
+    if (provisioned && !forceScan) {
+        DeviceHomeScreen(
+            onOpenMeds = onOpenMeds,
+            onOpenAlarms = onOpenAlarms,
+            onReprovision = {
+                MediPrefs.clearDevice(context)
+                provisioned = false
+                forceScan = true
+                viewModel.resetFlow()
+            },
+            onOpenScan = { refreshTick++ },
+            onDeviceForgotten = {
+                MediPrefs.clearDevice(context)
+                provisioned = false
+                forceScan = true
+            },
+            refreshTick = refreshTick
+        )
+        return
+    }
 
     if (!btEnabled) {
         BluetoothOffScreen(
@@ -127,20 +155,35 @@ fun MediBotApp(
                 error = provisioningError,
                 onRetry = { viewModel.retryProvisioning() },
                 onReset = { viewModel.resetFlow() },
-                onSuccessFinished = { viewModel.navigateTo(Screen.Completion) }
+                onSuccessFinished = {
+                    MediPrefs.saveDevice(
+                        context,
+                        viewModel.deviceId,
+                        viewModel.selectedDevice?.name?.removePrefix("PROV_") ?: ""
+                    )
+                    viewModel.navigateTo(Screen.Completion)
+                }
             )
         }
         Screen.Completion -> {
             LaunchedEffect(Unit) { viewModel.refreshPairCode() }
             CompletionScreen(
-                deviceName = viewModel.selectedDevice?.name ?: "MediBot",
+                deviceName = viewModel.selectedDevice?.name?.removePrefix("PROV_") ?: "MediBot",
                 wifiSsid = viewModel.selectedWifiSsid,
                 serverUrl = viewModel.serverUrl,
                 pairCode = pairCode,
                 verified = !verifySkipped,
                 onRefreshCode = { viewModel.refreshPairCode() },
                 onOpenMeds = onOpenMeds,
-                onFinish = { viewModel.resetFlow() }
+                onFinish = {
+                    MediPrefs.saveDevice(
+                        context,
+                        viewModel.deviceId,
+                        viewModel.selectedDevice?.name?.removePrefix("PROV_") ?: ""
+                    )
+                    provisioned = true
+                    forceScan = false
+                }
             )
         }
     }

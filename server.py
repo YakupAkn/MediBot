@@ -532,6 +532,12 @@ class SendIn(BaseModel):
     mid: Optional[str] = None              # tekrar gönderimi ayıklamak için
 
 
+class TakenIn(BaseModel):
+    device_id: str
+    label: str = ""
+    action: str = "taken"                  # taken | snooze
+
+
 def create_app(cfg, db, tg):
     app = FastAPI(title="MediBot")
     meds = Meds(SimpleNamespace(db=db, tg=tg))
@@ -671,14 +677,18 @@ def create_app(cfg, db, tg):
                 status_code=500)
 
     @app.get("/meds")
-    def meds_list(device_id: str = "", x_panel_key: str = Header(default="")):
+    def meds_list(device_id: str = "", x_panel_key: str = Header(default=""),
+                  x_reg_key: str = Header(default="")):
         """Mobil uygulama için salt okunur ilaç listesi.
 
-        device_id verilirse yalnızca o cihazın ilaçları döner (varsayılan ve
-        önerilen kullanım). Verilmezse panel uyumluluğu için tümü döner.
+        Panel şifresi (X-Panel-Key) veya kayıt anahtarı (X-Reg-Key) kabul
+        edilir; ikisi de aynı olabilir. device_id verilirse yalnızca o cihazın
+        ilaçları döner. Verilmezse panel uyumluluğu için tümü döner.
         """
         pw = str(cfg.get("panel_pass") or cfg["reg_key"])
-        if not hmac.compare_digest(x_panel_key.encode(), pw.encode()):
+        rk = str(cfg["reg_key"])
+        if not (hmac.compare_digest(x_panel_key.encode(), pw.encode())
+                or hmac.compare_digest(x_reg_key.encode(), rk.encode())):
             raise HTTPException(401, "yetkisiz")
         did = (device_id or "").strip()
         if did:
@@ -693,22 +703,57 @@ def create_app(cfg, db, tg):
     def device_status(device_id: str = "", x_reg_key: str = Header(default="")):
         """Uygulama, provisioning sonrasi cihazin gercekten internete cikip
         sunucuya ulastigini dogrulamak icin kullanir. Boylece yanlis Wi-Fi
-        sifresi 'basarili' gibi gorunmez."""
+        sifresi 'basarili' gibi gorunmez. Eslesme kodu da dondurulur ki
+        uygulama bunu ekranda gosterebilsin (LCD gerekmez)."""
         if not hmac.compare_digest(x_reg_key, str(cfg["reg_key"])):
             raise HTTPException(401, "yetkisiz")
         row = db.one(
-            "SELECT son_gorulme, surum, sahip_chat_id FROM devices WHERE device_id=?",
+            "SELECT son_gorulme, surum, sahip_chat_id, eslestirme_kodu "
+            "FROM devices WHERE device_id=?",
             (device_id,))
         if not row:
-            return {"online": False, "last_seen": 0, "paired": False, "fw": None}
+            return {"online": False, "last_seen": 0, "paired": False,
+                    "code": None, "fw": None}
         now = int(time.time())
         seen = row["son_gorulme"] or 0
+        paired = row["sahip_chat_id"] is not None
         return {
             "online": (now - seen) < 30,
             "last_seen": seen,
-            "paired": row["sahip_chat_id"] is not None,
+            "paired": paired,
+            # Kod eşleşmiş olsa da döner: uygulama cihazın kendi kodunu
+            # gösterebilsin (LCD yok). Kod yalnızca reg_key ile okunabilir.
+            "code": row["eslestirme_kodu"],
             "fw": row["surum"],
         }
+
+    @app.post("/taken")
+    def taken(body: TakenIn, x_panel_key: str = Header(default=""),
+              x_reg_key: str = Header(default="")):
+        """Telefondan tek dokunuşla 'Aldım' / 'Ertele'.
+
+        Cihazın kuyruğuna /aldim veya /ertele komutu eklenir; cihaz bir sonraki
+        /poll çağrısında komutu alıp alarmı kapatır. Böylece telefon ve ESP32
+        alarm durumu senkron kalır."""
+        pw = str(cfg.get("panel_pass") or cfg["reg_key"])
+        rk = str(cfg["reg_key"])
+        if not (hmac.compare_digest(x_panel_key.encode(), pw.encode())
+                or hmac.compare_digest(x_reg_key.encode(), rk.encode())):
+            raise HTTPException(401, "yetkisiz")
+        did = (body.device_id or "").strip()
+        if not DEVICE_ID_RE.match(did):
+            raise HTTPException(422, "geçersiz device_id")
+        row = db.one("SELECT sahip_chat_id, son_gorulme FROM devices WHERE device_id=?",
+                     (did,))
+        if not row:
+            raise HTTPException(404, "cihaz bulunamadı")
+        cmd = "/ertele" if body.action == "snooze" else "/aldim"
+        db.q("INSERT INTO queue(device_id, chat_id, komut, zaman) VALUES(?,?,?,?)",
+             (did, row["sahip_chat_id"], cmd, int(time.time())))
+        online = (int(time.time()) - (row["son_gorulme"] or 0)) < 30
+        activity("taken", f"{did}: telefon → {cmd}", device=did)
+        return {"ok": True, "queued": True, "online": online, "command": cmd}
+
 
     @app.get("/poll")
     def poll(ack: int = 0, dev=Depends(auth), x_fw: str = Header(default="")):

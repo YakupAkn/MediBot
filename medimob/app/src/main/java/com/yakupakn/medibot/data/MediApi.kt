@@ -1,5 +1,6 @@
 package com.yakupakn.medibot.data
 
+import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -26,6 +27,15 @@ data class MedItem(
 
 /** Provisioning sonrası cihazın Telegram eşleştirme kodu. */
 data class PairInfo(val paired: Boolean, val code: String?)
+
+/** Cihazın canlı durumu. */
+data class DeviceStatus(
+    val online: Boolean = false,
+    val paired: Boolean = false,
+    val code: String? = null,
+    val lastSeen: Long = 0,
+    val fw: String = "",
+)
 
 /**
  * MediBot sunucusuyla konuşan tek nokta.
@@ -85,13 +95,16 @@ object MediApi {
 
     fun meds(base: String, key: String, deviceId: String? = null, timeoutMs: Int = 6000): List<MedItem> {
         var c: HttpURLConnection? = null
+        val did = sanitizeDeviceId(deviceId)
         try {
-            val path = if (!deviceId.isNullOrBlank())
-                "$base/meds?device_id=${URLEncoder.encode(deviceId, "UTF-8")}" else "$base/meds"
+            val path = if (did != null)
+                "$base/meds?device_id=${URLEncoder.encode(did, "UTF-8")}" else "$base/meds"
             c = conn(path, timeoutMs)
             c.setRequestProperty("X-Panel-Key", key)
+            c.setRequestProperty("X-Reg-Key", key)
             val code = c.responseCode
-            if (code == 401) throw IllegalStateException("Anahtar yanlış")
+            if (code == 401) throw IllegalStateException("Panel anahtarı yanlış")
+            if (code == 422) throw IllegalStateException("Cihaz kimliği geçersiz")
             if (code != 200) throw IllegalStateException("Sunucu hatası ($code)")
             val arr = JSONObject(c.inputStream.bufferedReader().readText()).getJSONArray("meds")
             return List(arr.length()) { i ->
@@ -111,21 +124,81 @@ object MediApi {
         }
     }
 
+    /** "PROV_MB-..." -> "MB-..."; boş/geçersizse null. */
+    fun sanitizeDeviceId(raw: String?): String? {
+        val t = (raw ?: "").trim().removePrefix("PROV_")
+        return if (Regex("^[A-Za-z0-9:_-]{6,32}$").matches(t)) t else null
+    }
+
     fun pairInfo(base: String, key: String, deviceId: String, timeoutMs: Int = 6000): PairInfo {
+        val s = deviceStatus(base, key, deviceId, timeoutMs)
+        return PairInfo(s.paired, s.code)
+    }
+
+    /** /device_status: çevrimiçi, eşleşmiş ve bağlanma kodu. */
+    fun deviceStatus(
+        base: String,
+        key: String,
+        deviceId: String,
+        timeoutMs: Int = 6000,
+    ): DeviceStatus {
         var c: HttpURLConnection? = null
+        val did = sanitizeDeviceId(deviceId) ?: return DeviceStatus()
         try {
-            val q = URLEncoder.encode(deviceId, "UTF-8")
+            val q = URLEncoder.encode(did, "UTF-8")
             c = conn("$base/device_status?device_id=$q", timeoutMs)
             c.setRequestProperty("X-Reg-Key", key)
-            if (c.responseCode != 200) return PairInfo(false, null)
+            if (c.responseCode != 200) return DeviceStatus()
             val o = JSONObject(c.inputStream.bufferedReader().readText())
-            return PairInfo(o.optBoolean("paired", false), o.optString("code").ifBlank { null })
-        } catch (_: Exception) {
-            return PairInfo(false, null)
+            return DeviceStatus(
+                online = o.optBoolean("online", false),
+                paired = o.optBoolean("paired", false),
+                // JSON null → optString "null" döndürür; açıkça kontrol et.
+                code = if (o.isNull("code")) null
+                else o.optString("code").trim().ifBlank { null }?.takeIf { it != "null" },
+                lastSeen = o.optLong("last_seen", 0),
+                fw = o.optString("fw").takeIf { it != "null" } ?: "",
+            )
+        } catch (e: Exception) {
+            Log.w("MediApi", "device_status: ${e.javaClass.simpleName} ${e.message}")
+            return DeviceStatus()
         } finally {
             try { c?.disconnect() } catch (_: Exception) {}
         }
     }
+
+    /** Telefondan tek dokunuşla "Aldım" / "Ertele" -> cihaz kuyruğuna komut. */
+    fun taken(
+        base: String,
+        key: String,
+        deviceId: String,
+        action: String = "taken",
+        label: String = "",
+        timeoutMs: Int = 5000,
+    ): Boolean {
+        var c: HttpURLConnection? = null
+        val did = sanitizeDeviceId(deviceId) ?: return false
+        try {
+            c = conn("$base/taken", timeoutMs)
+            c.requestMethod = "POST"
+            c.doOutput = true
+            c.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            c.setRequestProperty("X-Panel-Key", key)
+            c.setRequestProperty("X-Reg-Key", key)
+            val body = JSONObject().apply {
+                put("device_id", did)
+                put("action", action)
+                put("label", label)
+            }.toString()
+            c.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+            return c.responseCode in 200..299
+        } catch (_: Exception) {
+            return false
+        } finally {
+            try { c?.disconnect() } catch (_: Exception) {}
+        }
+    }
+
 
     // -------------------------------------------------------------- kesif
 

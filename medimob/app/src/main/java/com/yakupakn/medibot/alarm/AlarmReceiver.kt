@@ -28,11 +28,14 @@ class AlarmReceiver : BroadcastReceiver() {
             AlarmScheduler.ACTION_TAKEN -> {
                 AlarmNotifier.cancel(context, id, label)
                 history.add(AlarmEvent(id, label, System.currentTimeMillis(), AlarmHistory.ACTION_TAKEN))
+                // Bildirimden "Aldım" denince cihaz da kapatsın.
+                AlarmSync.send(context, "taken", label)
             }
 
             AlarmScheduler.ACTION_SNOOZE -> {
                 AlarmNotifier.cancel(context, id, label)
                 history.add(AlarmEvent(id, label, System.currentTimeMillis(), AlarmHistory.ACTION_SNOOZE))
+                AlarmSync.send(context, "snooze", label)
                 val a = alarm ?: return
                 AlarmScheduler.scheduleAt(
                     context, a,

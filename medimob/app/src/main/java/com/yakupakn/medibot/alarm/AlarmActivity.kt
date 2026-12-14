@@ -80,6 +80,11 @@ class AlarmActivity : ComponentActivity() {
     private fun dispatch(action: String) {
         val a = alarm
         if (a != null) {
+            // Telefon ↔ ESP32 senkronu: cihaz da alarmı kapatsın.
+            when (action) {
+                AlarmScheduler.ACTION_TAKEN -> AlarmSync.send(this, "taken", a.label)
+                AlarmScheduler.ACTION_SNOOZE -> AlarmSync.send(this, "snooze", a.label)
+            }
             val i = Intent(this, AlarmReceiver::class.java).apply {
                 this.action = action
                 putExtra(AlarmScheduler.EXTRA_ID, a.id)

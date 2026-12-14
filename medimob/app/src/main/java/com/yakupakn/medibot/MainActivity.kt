@@ -96,7 +96,7 @@ private fun RootTabs() {
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
             when (tab) {
-                0 -> MediBotApp(onOpenMeds = { tab = 1 })
+                0 -> MediBotApp(onOpenMeds = { tab = 1 }, onOpenAlarms = { tab = 2 })
                 1 -> MedsScreen(
                     onOpenAlarms = { label ->
                         alarmPrefill = label

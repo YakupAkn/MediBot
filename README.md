@@ -1,6 +1,49 @@
 # MediBot (ESP32 İlaç Hatırlatıcı & Sunucusu)
 
-MediBot; ESP32 (Deneyap Kart 1A v2 & ESP32 DevKit) tabanlı akıllı ilaç hatırlatıcı donanımı, Python tabanlı merkezi sunucu ve Android BLE provisioning (kurulum) uygulamasından oluşan sistemdir.
+MediBot; ESP32 (Deneyap Kart 1A v2 & ESP32 DevKit) tabanlı akıllı ilaç hatırlatıcı donanımı, Python tabanlı merkezi sunucu, Telegram botu ve Android (BLE kurulum + ilaç listesi + telefon alarmı) uygulamasından oluşan sistemdir.
+
+> 🔗 **Tanıtım sitesi:** `docs/` · **Sistem akışı:** [`docs/diagram.html`](docs/diagram.html) · **Teknik şema, pinout ve API:** [`docs/technical.html`](docs/technical.html)
+>
+> 🎬 **Tanıtım filmleri:** `cikti_videolar/` (5 film × dikey/yatay, 60 fps) · kaynak: [`video/README.md`](video/README.md)
+
+## 🧭 Sistem Mimarisi
+
+```mermaid
+flowchart LR
+    subgraph Telefon["📱 Android (medimob/)"]
+        A1[BLE Provisioning]
+        A2[İlaçlarım · /meds]
+        A3[Alarmlar · AlarmManager]
+    end
+
+    subgraph Cihaz["⚙️ ESP32 / Deneyap Kart"]
+        E1[Wi-Fi STA + BLE]
+        E2[LCD · buzzer · LED]
+        E3[LDR kapak sensörü]
+        E4[NVS: pop · dkey · wifi]
+    end
+
+    subgraph Sunucu["🖥️ Python Sunucusu :8000"]
+        S1[FastAPI /register /poll /send]
+        S2[SQLite medibot.db]
+        S3[ilac.py · stok & ilaç]
+    end
+
+    TG["✈️ Telegram Bot API<br/>@MediBot56_bot"]
+    K["👤 Kullanıcı"]
+
+    A1 -- "BLE · PoP · Wi-Fi + sunucu" --> E1
+    E1 -- "HTTP :8000" --> S1
+    A2 -- "HTTP /meds?device_id=…" --> S1
+    A3 -. "yerel, internet gerekmez" .-> K
+    S1 --> S2
+    S1 --> S3
+    S1 -- "HTTPS /sendMessage" --> TG
+    TG --> K
+    E1 -- "alarm / durum olayı" --> S1
+```
+
+**Katmanlar:** telefon → cihaz (BLE) → yerel ağ (Wi-Fi/HTTP) → sunucu (FastAPI + SQLite) → Telegram. Telefon alarmları bu zincirden **bağımsız** çalışır.
 
 ---
 
@@ -19,9 +62,9 @@ Android uygulaması Jetpack Compose ve `espressif/esp-idf-provisioning-android` 
    - Wi-Fi erişim bilgileri cihaza aktarılır.
    - Yanlış PoP, yanlış Wi-Fi şifresi, BLE kopması, sunucuya ulaşılamaması ve zaman aşımı ayrı ayrı, anlaşılır Türkçe mesajlarla bildirilir.
    - **Güvenlik**: Wi-Fi şifresi ve `REG_KEY` telefon belleğinde saklanmaz ve loglanmaz.
-7. **Tamamlama**: Kurulum sonrası cihazın **eşleştirme kodu** sunucudan okunup ekranda gösterilir (LCD gerekmez) — kopyala düğmesi ve Telegram kısayolu ile. `İlaçlarım` düğmesi doğrudan listeye geçer.
-8. **İlaçlarım**: Sunucu adresi/şifre sorulmadan ilaçlar, stok, tahmini bitiş ve son alım bilgisi gösterilir. Stok azalan ilaçlar kırmızı vurgulanır; her ilaç için tek dokunuşla alarm kurulur.
-9. **Alarmlar**: Üçüncü alt sekme. Telefonun kendi `AlarmManager` altyapısıyla çalışır; **internet, sunucu veya MediBot cihazı gerekmez**. Saat, etiket, tekrar günleri (her gün / hafta içi / hafta sonu / tek tek günler), ses, titreşim ve erteleme süresi ayarlanır. Alarm zamanı gelince tam ekran uyarı açılır; bildirimden **Aldım / Ertele / Kapat** seçilebilir. Yeniden başlatma ve saat dilimi değişiminde alarmlar otomatik geri kurulur.
+7. **Tamamlama → Cihazım**: Kurulum bitince uygulama doğrudan **Cihazım** ekranını açar (tekrar kurulum ekranına düşmez). Kart kutu simgesiyle cihazın **çevrimiçi/çevrimdışı** ve **Telegram'a bağlı / bağlı değil** durumunu, yazılım sürümünü ve sunucuyu gösterir. **Bağlanma kodu yalnızca cihaz henüz eşleşmemişken** görünür; eşleşmiş cihazda yerine "cihaz Telegram hesabına bağlı" kartı gelir. `İlaçlarım` / `Alarmlar` düğmeleri ilgili sekmeye geçer.
+8. **İlaçlarım**: Sunucu adresi/şifre sorulmadan ilaçlar, stok, tahmini bitiş ve son alım bilgisi gösterilir. Stok azalan ilaçlar kırmızı vurgulanır; her ilaç için tek dokunuşla alarm kurulur. Ağ işleri arka planda (IO) çalışır, arayüz kilitlenmez.
+9. **Alarmlar**: Üçüncü alt sekme. Telefonun kendi `AlarmManager` altyapısıyla çalışır; **internet, sunucu veya MediBot cihazı gerekmez**. Saat, etiket, tekrar günleri (her gün / hafta içi / hafta sonu / tek tek günler), ses, titreşim ve erteleme süresi ayarlanır. Alarm zamanı gelince tam ekran uyarı açılır; bildirimden **Aldım / Ertele / Kapat** seçilebilir. **"Aldım" tek dokunuşla kutuya da iletilir**: uygulama `POST /taken` çağırır, sunucu cihaz kuyruğuna `/aldim` (veya `/ertele`) yazar, ESP32 sonraki `/poll` sorgusunda komutu alıp `markTaken()` / `snoozeAlarm()` çalıştırır. Yeniden başlatma ve saat dilimi değişiminde alarmlar otomatik geri kurulur.
 
 > **LCD yoksa**: Bağlanma kodu aynı zamanda seri portta (115200 baud) `BAGLAN KODU: XXX-XXX` olarak yazılır ve eşleşene kadar 45 saniyede bir tekrarlanır.
 
@@ -51,6 +94,64 @@ Derlenen APK dosyası `medimob/app/build/outputs/apk/debug/app-debug.apk` konumu
 - **🚨 EN ÖNEMLİSİ: Alarm Önceliği**: Kurulum modundayken ilaç saati gelirse alarmlar kesinlikle aksamaz! LCD ekranda `ILAC ZAMANI!` mesajı belirir, buzzer ve LED alarmları aktifleşir. Alarm bittiğinde LCD kurulum bilgilerine geri döner.
 - **BLE Bellek Yönetimi**: Provisioning başarıyla tamamlandığında `WiFiProv.end()` ve `btStop()` çağrılarak BLE belleği (BT/BLE RAM) serbest bırakılır, cihazın heap hafızası optimize edilir.
 - **Partition Tablosu Notu**: BLE ve Wi-Fi stack'leri aynı anda çalıştığı için varsayılan partition tablosu yerine Arduino IDE'de **Huge APP (3MB No OTA / 1MB SPIFFS)** veya **Minimal SPIFFS (Large APPS)** seçilmesi önerilir.
+
+### Pin Bağlantı Şeması
+
+Kart seçimi `medibot.ino` başında yapılır (`BOARD_ESP32_DEVKIT` veya `BOARD_DENEYAP_1A_V2`).
+
+**ESP32 DevKit (aktif yapılandırma)**
+
+| İşlev | Sabit | GPIO | Bağlantı |
+|---|---|---|---|
+| LDR (kapak sensörü) | `PIN_LDR` | 34 | 3V3 → LDR → GPIO34 → 10kΩ → GND |
+| Mavi LED (durum) | `PIN_BLUE` | 25 | GPIO25 → 330Ω → LED → GND |
+| Kırmızı LED (alarm) | `PIN_RED` | 26 | GPIO26 → 330Ω → LED → GND |
+| Aktif buzzer | `PIN_BUZ` | 27 | + GPIO27, − GND |
+| BOOT / kurulum | `PIN_BTN` | 0 | GPIO0 → buton → GND (dahili pull-up) |
+| I2C LCD | `Wire` | SDA 21 · SCL 22 | 5V + GND · adres `0x27` |
+
+**Deneyap Kart 1A v2**
+
+| İşlev | Sabit | Kart etiketi | GPIO | Bağlantı |
+|---|---|---|---|---|
+| LDR | `PIN_LDR` | A0 | 4 | 3V3 → LDR → A0 → 10kΩ → GND |
+| Mavi LED | `PIN_BLUE` | D0 | 1 | D0 → 330Ω → LED → GND |
+| Kırmızı LED | `PIN_RED` | D1 | 2 | D1 → 330Ω → LED → GND |
+| Buzzer | `PIN_BUZ` | D4 | 42 | + D4, − GND |
+| BOOT butonu | `PIN_BTN` | GPKEY | 0 | GPIO0 → buton → GND |
+| I2C LCD | `Wire` | D10 / D11 | SDA 47 · SCL 21 | 5V + GND · adres `0x27` |
+
+> Ayrıntılı SVG bağlantı şemaları: [`docs/technical.html#pinler`](docs/technical.html#pinler)
+
+### Bağlantı Noktaları ve Adresler
+
+| Bileşen | Adres / port | Not |
+|---|---|---|
+| Sunucu API | `http://<PC-IP>:8000` | ESP32 ve Android aynı adresi kullanır |
+| Panel / dashboard | `http://<PC-IP>:8000/` | Basic Auth: `admin` + `panel_pass` |
+| Tanıtım sitesi (yerel) | `http://<PC-IP>:8080` | `python -m http.server 8080 --directory docs` |
+| BLE servis adı | `PROV_MB-<MAC>` | Uygulama `PROV_` önekini tarar |
+| BLE PoP | 8 karakter | Seri port / LCD; NVS `pop` alanı |
+| Bağlanma kodu | `XXX-XXX` | Telegram `/baglan KOD`; seri portta 45 sn'de bir |
+| Seri port | `115200 baud` | PoP, ağ taraması, kod, hata logları |
+| I2C LCD | `0x27` | 16×2, 5V |
+| Wi-Fi | **2,4 GHz** | ESP32 5 GHz ağları göremez |
+
+### API Uç Noktaları
+
+| Metot | Yol | Kimlik | Açıklama |
+|---|---|---|---|
+| POST | `/register` | `X-Reg-Key` | Cihaz kaydı; `dkey` + bağlanma kodu |
+| GET | `/poll` | `X-Device-Id`, `X-Device-Key` | Bekleyen komutları al |
+| POST | `/send` | `X-Device-Id`, `X-Device-Key` | Alarm / durum / sensör olayı |
+| GET | `/health` | — | Sunucu ve Telegram durumu |
+| GET | `/devices` | Panel | Cihaz listesi |
+| GET | `/logs` | Panel | Olay / hata kayıtları |
+| GET | `/meds` | Panel **veya** `X-Reg-Key` | İlaçlar; `?device_id=MB-…` filtresi |
+| GET | `/device_status` | `X-Reg-Key` | `online`, `paired`, `code`, `fw`; eşleşmişken de kod döner, uygulama kodu yalnız eşleşmemişse gösterir |
+| POST | `/taken` | `X-Reg-Key` | Telefon "Aldım/Ertele" → cihaz kuyruğuna `/aldim` · `/ertele` |
+
+> Tüm uç noktaların ayrıntısı ve sorun giderme: [`docs/technical.html#api`](docs/technical.html#api)
 
 ---
 

@@ -180,7 +180,7 @@ class ProvisioningViewModel(application: Application) : AndroidViewModel(applica
             val info = withContext(Dispatchers.IO) {
                 MediApi.pairInfo(serverUrl, regKey, did)
             }
-            _pairCode.value = if (info.paired) null else info.code
+            _pairCode.value = info.code
         }
     }
 
