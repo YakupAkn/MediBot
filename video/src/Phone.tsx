@@ -24,7 +24,11 @@ export const Phone: React.FC<{
   shadow?: number;
   children?: React.ReactNode;
   screenOpacity?: number;
-}> = ({ screen, width, style, shadow = 0.55, children, screenOpacity = 1 }) => {
+  /** Ekran görüntüsünü üstten çapalayarak yakınlaştırır (boş alt bölgeyi kırpar). */
+  zoom?: number;
+  /** Dikey kaydırma oranı: 0 üst, 1 alt. */
+  pan?: number;
+}> = ({ screen, width, style, shadow = 0.55, children, screenOpacity = 1, zoom = 1, pan = 0 }) => {
   const ratio = 800 / 360;
   const height = width * ratio;
   const bezel = width * 0.028;
@@ -65,6 +69,8 @@ export const Phone: React.FC<{
             objectFit: "cover",
             display: "block",
             opacity: screenOpacity,
+            transform: `scale(${zoom})`,
+            transformOrigin: `50% ${pan * 100}%`,
           }}
         />
         {children}
