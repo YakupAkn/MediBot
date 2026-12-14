@@ -431,6 +431,56 @@ const ActAlarm: React.FC = () => {
                 </div>
               ))}
             </div>
+
+            {/* çevrimdışı dayanıklılık şeridi */}
+            <div style={{ marginTop: 42, display: "flex", flexDirection: "column", width: 640 }}>
+              {[
+                { k: "SES", v: "kanal sesi · titreşim", on: "açık" },
+                { k: "AĞ", v: "uçak modu · Wi-Fi kapalı", on: "yok" },
+                { k: "KUTU", v: "prizden çekik · pilsiz", on: "kapalı" },
+              ].map((r, i) => {
+                const p = clamp01((f - 424 - i * 5) / 8);
+                return (
+                  <div
+                    key={r.k}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 18,
+                      padding: "13px 0",
+                      borderTop: "1px solid rgba(250,250,247,0.08)",
+                      opacity: p * 0.95,
+                      transform: `translateX(${(1 - p) * 18}px)`,
+                    }}
+                  >
+                    <span style={{ ...type.eyebrow(11), color: AMBER, letterSpacing: 3, width: 62 }}>{r.k}</span>
+                    <span style={{ ...type.body(16), color: "rgba(250,250,247,0.55)", flex: 1 }}>{r.v}</span>
+                    <span
+                      style={{
+                        ...type.eyebrow(10),
+                        color: i === 0 ? LIME : MUTED,
+                        letterSpacing: 2,
+                        padding: "4px 10px",
+                        borderRadius: 999,
+                        border: `1px solid ${i === 0 ? LIME : "rgba(250,250,247,0.18)"}55`,
+                      }}
+                    >
+                      {r.on}
+                    </span>
+                  </div>
+                );
+              })}
+              <div
+                style={{
+                  marginTop: 14,
+                  ...type.body(17),
+                  color: LIME,
+                  opacity: clamp01((f - 440) / 8),
+                }}
+              >
+                Alarm yine çaldı — çünkü alarm cihazda, bulutta değil.
+              </div>
+            </div>
           </div>
         </AbsoluteFill>
       </Punch>
@@ -643,14 +693,14 @@ const ActAlarm: React.FC = () => {
                 left: 0,
                 top: 26,
                 height: 2,
-                width: `${clamp01((f - 714) / 44) * 100}%`,
+                width: `${clamp01((f - 714) / 20) * 100}%`,
                 background: LIME,
                 boxShadow: `0 0 14px ${LIME}`,
               }}
             />
             {[0, 0.1, 0.2, 0.3, 0.4].map((v, i) => {
               const p = i / 4;
-              const on = clamp01((f - 714 - i * 11) / 6);
+              const on = clamp01((f - 714 - i * 5) / 5);
               return (
                 <div key={v} style={{ position: "absolute", left: `${p * 100}%`, top: 0, transform: "translateX(-50%)", textAlign: "center" }}>
                   <span

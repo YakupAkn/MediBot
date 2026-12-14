@@ -427,6 +427,17 @@ const BEAT_TECH = [
   "POST /taken → kutu LCD: ALINDI",
 ];
 
+const LOG_LINES = [
+  { t: "09:00:01", v: "BLE scan → PROV_MB-705D… · -46 dBm", at: 0, c: MINT },
+  { t: "09:00:19", v: "POST /wifi 200 · SSID=R12", at: 1, c: MINT },
+  { t: "09:00:26", v: "PoP FEVDM3C doğrulandı · paired", at: 2, c: AMBER },
+  { t: "09:00:31", v: "GET /device_status → online", at: 3, c: MINT },
+  { t: "09:00:38", v: "GET /meds → 3 kayıt · stok 24", at: 4, c: MINT },
+  { t: "09:00:44", v: "alarms: 09:00 13:00 21:00", at: 5, c: AMBER },
+  { t: "09:00:52", v: "ALARM fired · local · offline ok", at: 6, c: AMBER },
+  { t: "09:00:56", v: "POST /taken 200 · queue=0 · LCD=ALINDI", at: 7, c: MINT },
+];
+
 const ActMontage: React.FC = () => {
   const f = useCurrentFrame();
   const start = 390;
@@ -451,10 +462,21 @@ const ActMontage: React.FC = () => {
               transformOrigin: "50% 0%",
             }}
           >
-            <Phone screen={b.s} width={372} shadow={0.55} zoom={1.04} />
+            <Phone screen={b.s} width={372} shadow={0.55} />
           </div>
 
-          <div style={{ position: "absolute", right: 110, top: 40, fontFamily: "'IBM Plex Mono', monospace", fontSize: 300, fontWeight: 600, lineHeight: 0.8, color: "transparent", WebkitTextStroke: `1.2px ${b.a}2e`, letterSpacing: -10 }}>
+          <div
+            style={{
+              position: "absolute",
+              right: 60,
+              top: 10,
+              width: 560,
+              height: 420,
+              background: `radial-gradient(circle at 70% 40%, ${b.a}1c, transparent 68%)`,
+            }}
+          />
+
+          <div style={{ position: "absolute", right: 110, top: 40, fontFamily: "'IBM Plex Mono', monospace", fontSize: 300, fontWeight: 600, lineHeight: 0.8, color: "transparent", WebkitTextStroke: `2px ${b.a}4d`, letterSpacing: -10, transform: `translateY(${(f - from) * 0.35}px)` }}>
             {b.k}
           </div>
 
@@ -489,6 +511,61 @@ const ActMontage: React.FC = () => {
               {BEATS.map((x, i) => (
                 <div key={x.k} style={{ width: i === idx ? 34 : 8, height: 4, borderRadius: 2, background: i <= idx ? b.a : "rgba(242,255,252,0.16)" }} />
               ))}
+            </div>
+          </div>
+
+          {/* akan olay günlüğü: sağ alt boşluğu doldurur */}
+          <div
+            style={{
+              position: "absolute",
+              right: 130,
+              top: 528,
+              width: 740,
+              borderRadius: 12,
+              border: "1px solid rgba(242,255,252,0.1)",
+              background: "rgba(4,16,14,0.6)",
+              overflow: "hidden",
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 8,
+                padding: "10px 14px",
+                borderBottom: "1px solid rgba(242,255,252,0.08)",
+              }}
+            >
+              {["#FF5F57", "#FEBC2E", "#28C840"].map((c) => (
+                <span key={c} style={{ width: 8, height: 8, borderRadius: 4, background: c, opacity: 0.7 }} />
+              ))}
+              <span style={{ marginLeft: 6, fontFamily: "'IBM Plex Mono', monospace", fontSize: 12, color: "rgba(242,255,252,0.4)" }}>
+                medibot-server · events
+              </span>
+            </div>
+            <div style={{ padding: "10px 14px 14px", display: "flex", flexDirection: "column", gap: 7 }}>
+              {LOG_LINES.map((ln, i) => {
+                const appear = start - 26 + i * 9;
+                const p = clamp01((f - appear) / 6);
+                const on = idx >= ln.at;
+                if (p <= 0) return null;
+                return (
+                  <div
+                    key={ln.t}
+                    style={{
+                      display: "flex",
+                      gap: 12,
+                      fontFamily: "'IBM Plex Mono', monospace",
+                      fontSize: 13.5,
+                      opacity: p * (on ? 1 : 0.34),
+                      transform: `translateX(${(1 - p) * 10}px)`,
+                    }}
+                  >
+                    <span style={{ color: "rgba(242,255,252,0.28)", flex: "0 0 auto" }}>{ln.t}</span>
+                    <span style={{ color: on ? (ln.c ?? "rgba(242,255,252,0.72)") : "rgba(242,255,252,0.4)" }}>{ln.v}</span>
+                  </div>
+                );
+              })}
             </div>
           </div>
 
