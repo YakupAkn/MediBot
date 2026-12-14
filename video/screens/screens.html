@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>MediBot screens</title>
+<link rel="stylesheet" href="fonts.css">
+<style>
+:root{
+  --primary:#0F766E;
+  --primary-dark:#0D5C56;
+  --on-primary:#FFFFFF;
+  --secondary:#FFC857;
+  --bg:#F8FAFC;
+  --surface:#FFFFFF;
+  --surface-variant:#E7E0EC;
+  --surface-variant-2:#EDEAF2;
+  --on-surface:#1C1B1F;
+  --on-surface-variant:#49454F;
+  --outline:#79747E;
+  --outline-variant:#CAC4D0;
+  --error:#B3261E;
+  --error-container:#F9DEDC;
+  --primary-container:#CBE9E5;
+  --on-primary-container:#00201D;
+  --ok:#17B26A;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:360px;height:800px;overflow:hidden}
+body{
+  font-family:'Sora',system-ui,-apple-system,'Segoe UI',sans-serif;
+  background:var(--bg);color:var(--on-surface);
+  -webkit-font-smoothing:antialiased;text-rendering:geometricPrecision;
+}
+.mono{font-family:'IBM Plex Mono',ui-monospace,monospace}
+.screen{position:relative;width:360px;height:800px;display:flex;flex-direction:column;overflow:hidden}
+
+/* ---------- status bar ---------- */
+.statusbar{height:26px;display:flex;align-items:center;justify-content:space-between;
+  padding:0 14px;font-size:11px;font-weight:600;letter-spacing:.2px;flex:0 0 auto;color:var(--on-surface)}
+.statusbar .right{display:flex;align-items:center;gap:5px}
+.sb-ico{width:11px;height:11px;display:block}
+.batt{width:18px;height:9px;border:1.4px solid currentColor;border-radius:2.5px;position:relative;opacity:.9}
+.batt:after{content:'';position:absolute;right:-3.2px;top:2.2px;width:1.8px;height:4px;background:currentColor;border-radius:0 1px 1px 0}
+.batt i{position:absolute;inset:1.2px;width:62%;background:currentColor;border-radius:1px;display:block}
+
+/* ---------- app bar ---------- */
+.appbar{flex:0 0 auto;height:56px;display:flex;align-items:center;gap:6px;padding:0 8px 0 14px}
+.appbar h1{font-size:20px;font-weight:600;letter-spacing:-.2px;flex:1;color:var(--on-surface)}
+.appbar .icon{width:40px;height:40px;border-radius:50%;display:grid;place-items:center}
+.appbar .back{margin-left:-4px}
+
+/* ---------- generic ---------- */
+.body{flex:1 1 auto;overflow:hidden;padding:0 16px;display:flex;flex-direction:column}
+.card{background:var(--surface-variant);border-radius:22px;padding:16px;display:flex;flex-direction:column;align-items:center}
+.card.flat{border-radius:16px;align-items:stretch;padding:16px}
+.surface{background:var(--surface-variant);border-radius:16px}
+.chip{display:inline-flex;align-items:center;gap:7px;padding:7px 12px;border-radius:999px;font-size:11.5px;font-weight:600}
+.dot{width:8px;height:8px;border-radius:999px;display:block}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:40px;border-radius:20px;
+  padding:0 20px;font-size:14px;font-weight:600;letter-spacing:.2px;background:var(--primary);color:#fff}
+.btn.tonal{background:#CFE8E5;color:var(--primary-dark)}
+.btn.outline{background:transparent;border:1px solid var(--outline);color:var(--primary)}
+.btn.block{width:100%;height:52px;border-radius:26px}
+.svg{display:block}
+
+/* ---------- bottom nav ---------- */
+.navbar{flex:0 0 auto;height:64px;display:flex;border-top:1px solid rgba(0,0,0,.06);background:var(--bg)}
+.navbar .item{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  font-size:10.5px;font-weight:600;color:var(--on-surface-variant)}
+.navbar .item.on{color:var(--primary)}
+.navbar .pill{width:46px;height:26px;border-radius:13px;display:grid;place-items:center;margin-top:2px}
+.navbar .item.on .pill{background:#CFE8E5}
+
+/* ---------- device home ---------- */
+.box-wrap{width:100%;height:118px;margin-top:0}
+.devicename{font-size:22px;font-weight:700;letter-spacing:-.3px;margin-top:8px}
+.deviceid{font-size:11.5px;color:var(--on-surface-variant);margin-top:2px;letter-spacing:.3px}
+.chiprow{display:flex;gap:8px;margin-top:10px}
+.paired__t{font-size:12px;line-height:1.42;color:#0B2B27}
+.code-card{background:var(--primary-container);border-radius:18px;padding:16px;margin-top:12px;
+  display:flex;flex-direction:column;align-items:center}
+.code-label{font-size:11px;font-weight:700;letter-spacing:1.1px;color:var(--on-primary-container);opacity:.85}
+.code-box{width:100%;background:rgba(0,32,29,.08);border-radius:12px;padding:12px 0;text-align:center;
+  font-size:25px;font-weight:700;letter-spacing:2.5px;color:var(--on-primary-container);margin-top:6px}
+.code-hint{font-size:11px;color:var(--on-primary-container);margin-top:8px;opacity:.85}
+.code-cmd{font-size:15px;font-weight:700;color:var(--on-primary-container);margin-top:2px}
+.code-btns{display:flex;gap:8px;margin-top:10px;width:100%}
+.code-btns .btn{flex:1;height:38px;padding:0 8px;font-size:13px}
+.quick{display:flex;gap:10px;margin-top:12px}
+.quick .btn{flex:1;height:48px;border-radius:24px;font-size:14px}
+.info{background:var(--surface-variant-2);border-radius:16px;margin-top:12px;padding:2px 0}
+.info .row{display:flex;align-items:center;padding:8px 16px;font-size:11.5px}
+.info .row .k{flex:1;color:var(--on-surface-variant)}
+.info .row .v{font-weight:500;max-width:60%;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.linkbtn{margin-top:16px;height:40px;display:flex;align-items:center;justify-content:center;gap:8px;
+  color:var(--primary);font-size:13px;font-weight:600}
+
+/* ---------- meds ---------- */
+.medcard{border-radius:16px;background:var(--surface-variant);padding:16px}
+.medcard.low{background:rgba(249,222,220,.55)}
+.medhead{display:flex;align-items:center;gap:12px}
+.medicon{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;flex:0 0 auto}
+.medname{font-size:15.5px;font-weight:700;letter-spacing:-.1px}
+.medsub{font-size:11.5px;color:var(--on-surface-variant);margin-top:1px}
+.pill-tag{border-radius:999px;padding:4px 10px;font-size:10.5px;font-weight:600;margin-left:auto;flex:0 0 auto}
+.track{height:8px;border-radius:8px;background:rgba(121,116,126,.25);margin-top:14px;overflow:hidden}
+.track i{display:block;height:100%;border-radius:8px}
+.stats{display:flex;margin-top:10px}
+.stat{flex:1}
+.stat .l{font-size:10.5px;color:var(--on-surface-variant);font-weight:500}
+.stat .v{font-size:13.5px;font-weight:700;margin-top:1px}
+.warnrow{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:11.5px;font-weight:600}
+.alarmbtn{margin-top:12px;height:36px;border-radius:18px;border:1px solid rgba(15,118,110,.4);
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 14px;
+  font-size:12px;font-weight:600;color:var(--primary);align-self:flex-start}
+
+/* ---------- alarms ---------- */
+.alarmcard{border-radius:16px;background:var(--surface-variant);padding:14px;display:flex;align-items:center;gap:14px}
+.alarmtime{display:flex;flex-direction:column;align-items:center;min-width:66px}
+.alarmtime .t{font-size:24px;font-weight:700;letter-spacing:.5px}
+.alarmtime .d{font-size:10px;color:var(--on-surface-variant);margin-top:2px}
+.alarmmid{flex:1;min-width:0}
+.alarmname{font-size:14.5px;font-weight:600;display:flex;align-items:center;gap:4px}
+.alarmsub{font-size:11px;color:var(--on-surface-variant);margin-top:1px}
+.switch{width:34px;height:20px;border-radius:10px;background:var(--primary);position:relative;flex:0 0 auto}
+.switch:after{content:'';position:absolute;right:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff}
+.switch.off{background:rgba(121,116,126,.5)}
+.switch.off:after{right:auto;left:2px}
+.fab{position:absolute;right:16px;bottom:80px;height:52px;border-radius:16px;background:#CFE8E5;
+  display:flex;align-items:center;gap:8px;padding:0 18px;font-size:14px;font-weight:600;color:var(--primary-dark);
+  box-shadow:0 3px 10px rgba(0,0,0,.14)}
+
+/* ---------- ringing ---------- */
+.ring{background:#fff;align-items:center;justify-content:flex-start;padding:0 24px}
+.ring .statusbar{width:100%;margin:0 -24px;padding:0 38px}
+.ring .halo{width:104px;height:104px;border-radius:50%;background:rgba(15,118,110,.10);display:grid;place-items:center;margin-top:56px}.ring .halo2{width:76px;height:76px;border-radius:50%;background:rgba(15,118,110,.16);display:grid;place-items:center}
+.ring .label{font-size:13px;font-weight:700;letter-spacing:1.6px;color:var(--primary);margin-top:26px}
+.ring .time{font-size:52px;font-weight:700;letter-spacing:-1px;margin-top:8px}
+.ring .med{font-size:22px;font-weight:600;margin-top:12px;text-align:center}
+.ring .spacer{flex:1}
+.ring .btn.block{height:58px;border-radius:29px;font-size:15px}
+.ring .btn.block.outline{height:56px;border-radius:28px;color:var(--primary);border-color:var(--outline)}
+.ring .close{height:44px;display:flex;align-items:center;justify-content:center;color:var(--primary);font-size:13px;font-weight:600;margin-top:4px}
+.ring .foot{height:18px}
+
+/* ---------- scan ---------- */
+.scanrow{border-radius:16px;background:var(--surface-variant);padding:14px;display:flex;align-items:center;gap:12px}
+.scanicon{width:40px;height:40px;border-radius:50%;background:#CFE8E5;display:grid;place-items:center;flex:0 0 auto}
+.scanname{font-size:13.5px;font-weight:600;letter-spacing:.1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.scansub{font-size:11px;color:var(--on-surface-variant);margin-top:1px}
+.bars{display:flex;align-items:flex-end;gap:2px;height:14px;margin-left:auto}
+.bars i{width:3px;background:var(--outline-variant);border-radius:1px;display:block}
+.bars i.on{background:var(--primary)}
+.rssi{font-size:10px;color:var(--on-surface-variant);margin-left:6px;min-width:44px;text-align:right}
+.scanhint{font-size:11.5px;color:var(--on-surface-variant);margin:12px 2px 0;display:flex;align-items:center;gap:6px}
+.spinner{width:12px;height:12px;border:2px solid rgba(15,118,110,.25);border-top-color:var(--primary);border-radius:50%}
+
+/* ---------- wifi ---------- */
+.wifirow{border-radius:16px;background:var(--surface-variant);padding:14px;display:flex;align-items:center;gap:12px}
+.wifirow.sel{background:#CFE8E5;border:1.5px solid rgba(15,118,110,.45)}
+.field{height:56px;border:1px solid var(--outline);border-radius:6px;display:flex;align-items:center;padding:0 14px;
+  font-size:14px;color:var(--on-surface-variant);margin-top:14px;background:#fff}
+.field .val{color:var(--on-surface);letter-spacing:2px;margin-left:auto}
+
+/* ---------- done ---------- */
+.donehero{display:flex;align-items:center;gap:12px;margin-top:16px}
+.doneico{width:56px;height:56px;border-radius:50%;background:rgba(23,178,106,.14);display:grid;place-items:center;flex:0 0 auto}
+.donetitle{font-size:18px;font-weight:700;letter-spacing:-.2px}
+.donesub{font-size:12px;color:var(--on-surface-variant);margin-top:2px}
+.kv{display:flex;align-items:center;padding:11px 0;font-size:12.5px;border-bottom:1px solid rgba(0,0,0,.05)}
+.kv:last-child{border-bottom:none}
+.kv .k{color:var(--on-surface-variant);flex:1;display:flex;align-items:center;gap:8px}
+.kv .v{font-weight:600;max-width:55%;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.codebig{border-radius:16px;background:var(--primary-container);padding:16px;margin-top:16px;display:flex;flex-direction:column;align-items:center}
+.codebig .c{font-size:24px;font-weight:700;letter-spacing:3px;color:var(--on-primary-container)}
+.codebig .h{font-size:11px;color:var(--on-primary-container);opacity:.85;margin-top:6px}
+
+/* ---------- pop ---------- */
+.popwrap{padding:24px 20px;display:flex;flex-direction:column;align-items:center}
+.popticon{width:64px;height:64px;border-radius:20px;background:#CFE8E5;display:grid;place-items:center;margin-top:34px}
+.poptitle{font-size:20px;font-weight:700;margin-top:18px;text-align:center}
+.popsub{font-size:12.5px;color:var(--on-surface-variant);text-align:center;margin-top:8px;line-height:1.5;max-width:270px}
+.pinrow{display:flex;gap:8px;margin-top:22px}
+.pinbox{width:36px;height:46px;border-radius:8px;background:var(--surface-variant);display:grid;place-items:center;
+  font-size:19px;font-weight:700}
+.pinbox.empty{background:transparent;border:1.5px solid var(--outline-variant)}
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script>
+const ICONS = {
+  refresh:'<path d="M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35Z"/>',
+  alarm:'<path d="M22 5.72l-4.6-3.86-1.29 1.53 4.6 3.86L22 5.72ZM7.88 3.39L6.6 1.86 2 5.71l1.29 1.53 4.59-3.85ZM12.5 8H11v6l4.75 2.85.75-1.23-4-2.37V8ZM12 4a8 8 0 1 0 .01 16.01A8 8 0 0 0 12 4Zm0 14a6 6 0 1 1 0-12 6 6 0 0 1 0 12Z"/>',
+  medication:'<path d="M6 3h12v2h-1v4.5a5.5 5.5 0 0 1-2 4.24V19h2v2H7v-2h2v-5.26A5.5 5.5 0 0 1 7 9.5V5H6V3Zm3 2v4.5a3.5 3.5 0 0 0 1.2 2.65l.8.62V19h2v-6.23l.8-.62A3.5 3.5 0 0 0 15 9.5V5H9Z"/>',
+  alarmTab:'<path d="M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16Zm.75 4.5v4.8l3.6 2.14-.75 1.23-4.35-2.6V8.5h1.5Z"/>',
+  device:'<path d="M4 5h16v3H4V5Zm0 5.5h16v3H4v-3ZM4 16h16v3H4v-3Z"/>',
+  copy:'<path d="M16 1H4a2 2 0 0 0-2 2v14h2V3h12V1Zm3 4H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2Zm0 16H8V7h11v14Z"/>',
+  send:'<path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>',
+  tune:'<path d="M3 17v2h6v-2H3ZM3 5v2h10V5H3Zm10 16v-2h8v-2h-8v-2h-2v6h2ZM7 9v2H3v2h4v2h2V9H7Zm14 4v-2H11v2h10Zm-6-4h2V7h4V5h-4V3h-2v6Z"/>',
+  warning:'<path d="M1 21h22L12 2 1 21Zm12-3h-2v-2h2v2Zm0-4h-2v-4h2v4Z"/>',
+  play:'<path d="M8 5v14l11-7z"/>',
+  trash:'<path d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12ZM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4Z"/>',
+  add:'<path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2Z"/>',
+  check:'<path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm-2 15-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9Z"/>',
+  bluetooth:'<path d="M17.71 7.71 12 2h-1v7.59L6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 11 14.41V22h1l5.71-5.71-4.3-4.29 4.3-4.29ZM13 5.83l1.88 1.88L13 9.59V5.83Zm1.88 10.46L13 18.17v-3.76l1.88 1.88Z"/>',
+  wifi:'<path d="M1 9l2 2c4.97-4.97 13.03-4.97 18 0l2-2C16.93 2.93 7.08 2.93 1 9Zm8 8 3 3 3-3a4.24 4.24 0 0 0-6 0Zm-4-4 2 2a7.07 7.07 0 0 1 10 0l2-2C15.14 9.14 8.87 9.14 5 13Z"/>',
+  router:'<path d="M20.2 5.9 19 4.7A9.96 9.96 0 0 1 22 12h-1.7a8.3 8.3 0 0 0-2.5-5.5l1.4-.6Zm-16.4 0A8.3 8.3 0 0 0 1.3 12H3a10 10 0 0 1 3-7.1L3.8 5.9ZM12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm7 8H5v2h14v-2ZM5 8l-1.4-1.4A11.7 11.7 0 0 0 1 12h1.7A10 10 0 0 1 5 8Zm14 0a10 10 0 0 1 2.3 4H23a11.7 11.7 0 0 0-2.6-5.4L19 8Z"/>',
+  cloud:'<path d="M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A5.99 5.99 0 0 0 6 20h13a5 5 0 0 0 .35-9.96Z"/>',
+  battery:'<path d="M15.67 4H14V2h-4v2H8.33A1.33 1.33 0 0 0 7 5.33v15.33A1.33 1.33 0 0 0 8.33 22h7.33A1.33 1.33 0 0 0 17 20.67V5.33A1.33 1.33 0 0 0 15.67 4Z"/>',
+  snooze:'<path d="M7.88 3.39 6.6 1.86 2 5.71l1.29 1.53 4.59-3.85ZM22 5.72l-4.6-3.86-1.29 1.53 4.6 3.86L22 5.72ZM12 4a8 8 0 1 0 .01 16.01A8 8 0 0 0 12 4Zm0 14a6 6 0 1 1 0-12 6 6 0 0 1 0 12Zm-1-4.3 2.9 1.7.7-1.2-2.1-1.2V9h-1.5v4.7Z"/>',
+  back:'<path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2Z"/>',
+  chev:'<path d="M8.59 16.59 13.17 12 8.59 7.41 10 6l6 6-6 6-1.41-1.41Z"/>',
+};
+const icon=(n,size=20,color='currentColor')=>`<svg class="svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="${color}" style="flex:0 0 auto"><g>${ICONS[n]||''}</g></svg>`;
+
+const statusbar=(dark=false)=>`
+<div class="statusbar" style="${dark?'color:#fff':''}">
+  <span>09:00</span>
+  <span class="right">
+    ${icon('wifi',13)}
+    <span class="batt"><i></i></span>
+  </span>
+</div>`;
+
+const navbar=(active)=>`
+<div class="navbar">
+  <div class="item ${active===0?'on':''}"><span class="pill">${icon('device',18)}</span>Kurulum</div>
+  <div class="item ${active===1?'on':''}"><span class="pill">${icon('medication',18)}</span>İlaçlarım</div>
+  <div class="item ${active===2?'on':''}"><span class="pill">${icon('alarmTab',18)}</span>Alarmlar</div>
+</div>`;
+
+/* ---------------- MediBot box (mirrors DeviceHomeScreen.MediBotBox) ---------------- */
+function boxSVG({online=true}={}){
+  const screen = online? '#0B2B26':'#1A2327';
+  const lcd = online? '#3FF0C4':'#5A6B70';
+  const led = online? '#17B26A':'#8A5A5A';
+  return `<svg class="svg box-wrap" viewBox="0 0 300 150" preserveAspectRatio="xMidYMid meet">
+  <ellipse cx="150" cy="132" rx="86" ry="11" fill="#000" opacity=".10"/>
+  <path d="M62 45 L238 45 L238 96 L62 96 Z" fill="#EDEAF2" stroke="#79747E" stroke-opacity=".55" stroke-width="1.6"/>
+  <path d="M62 45 L89 24 L265 24 L238 45 Z" fill="#FFFFFF" stroke="#79747E" stroke-opacity=".55" stroke-width="1.6"/>
+  <path d="M62 45 L62 96 L89 75 L89 24 Z" fill="#E2DDE9" stroke="#79747E" stroke-opacity=".55" stroke-width="1.6"/>
+  <line x1="128" y1="34" x2="212" y2="34" stroke="#79747E" stroke-opacity=".55" stroke-width="1.6"/>
+  <rect x="96" y="56" width="88" height="24" rx="7" fill="${screen}"/>
+  <rect x="108" y="63" width="26" height="4.6" rx="2.3" fill="${lcd}" opacity=".9"/>
+  <rect x="142" y="63.6" width="30" height="3.8" rx="1.9" fill="${lcd}" opacity=".45"/>
+  <rect x="108" y="71" width="55" height="3.2" rx="1.6" fill="${lcd}" opacity=".35"/>
+  <circle cx="74" cy="85" r="3.6" fill="${led}"/>
+  <circle cx="196" cy="85" r="1.3" fill="#79747E" opacity=".7"/>
+  <circle cx="202" cy="85" r="1.3" fill="#79747E" opacity=".7"/>
+  <circle cx="208" cy="85" r="1.3" fill="#79747E" opacity=".7"/>
+  <circle cx="214" cy="85" r="1.3" fill="#79747E" opacity=".7"/>
+  </svg>`;
+}
+
+/* =============================== SCREENS =============================== */
+const S = {};
+
+S.device = ()=>`
+<div class="screen">
+  ${statusbar()}
+  <div class="appbar">
+    <h1>Cihazım</h1>
+    <div class="icon">${icon('refresh',22,'#1C1B1F')}</div>
+  </div>
+  <div class="body" style="padding-bottom:6px">
+    <div class="card">
+      ${boxSVG({online:true})}
+      <div class="devicename">MediBot Kutu</div>
+      <div class="deviceid mono">MB-705D91DF948C</div>
+      <div class="chiprow">
+        <span class="chip" style="background:rgba(23,178,106,.12);color:#17B26A"><span class="dot" style="background:#17B26A"></span>Çevrimiçi</span>
+        <span class="chip" style="background:rgba(23,178,106,.12);color:#17B26A"><span class="dot" style="background:#17B26A"></span>Telegram'a bağlı</span>
+      </div>
+    </div>
+
+    <div class="paired" style="display:flex;align-items:center;gap:10px;padding:14px 15px;border-radius:16px;margin-top:12px;background:rgba(203,233,229,.62)">
+      ${icon('alarm',20,'#0D5C56')}
+      <div class="paired__t">Cihaz Telegram hesabına bağlı. Alarmlar hem telefonda hem kutuda çalışıyor.</div>
+    </div>
+
+    <div class="quick">
+      <span class="btn">${icon('medication',19,'#fff')}İlaçlarım</span>
+      <span class="btn tonal">${icon('alarm',19, '#0D5C56')}Alarmlar</span>
+    </div>
+
+    <div class="info">
+      <div class="row"><span class="k">Sunucu</span><span class="v mono">http://10.232.22.210:8000</span></div>
+      <div class="row"><span class="k">Yazılım</span><span class="v">2.1.21</span></div>
+      <div class="row"><span class="k">Son görülme</span><span class="v">şimdi</span></div>
+    </div>
+
+    <div class="linkbtn">${icon('tune',17)}Cihazı yeniden kur</div>
+  </div>
+  ${navbar(0)}
+</div>`;
+
+S.meds = ()=>`
+<div class="screen">
+  ${statusbar()}
+  <div class="appbar">
+    <h1>İlaçlarım</h1>
+    <div class="icon">${icon('refresh',22,'#1C1B1F')}</div>
+    <div class="icon">${icon('tune',21,'#1C1B1F')}</div>
+  </div>
+  <div class="body" style="gap:12px;overflow:hidden">
+    <div class="medcard low">
+      <div class="medhead">
+        <div class="medicon" style="background:rgba(179,38,30,.16)">${icon('medication',22,'#B3261E')}</div>
+        <div style="flex:1;min-width:0">
+          <div class="medname">Parol</div>
+          <div class="medsub">Son alım: 13.12 22:38</div>
+        </div>
+        <span class="pill-tag" style="background:rgba(179,38,30,.16);color:#B3261E">Düşük–Orta</span>
+      </div>
+      <div class="track"><i style="width:2%;background:#B3261E"></i></div>
+      <div class="stats">
+        <div class="stat"><div class="l">Stok</div><div class="v">0 adet</div></div>
+        <div class="stat"><div class="l">Yeter</div><div class="v">~0 gün</div></div>
+        <div class="stat"><div class="l">Bitiş</div><div class="v">bugün</div></div>
+      </div>
+      <div class="warnrow" style="color:#B3261E">${icon('warning',15,'#B3261E')}Stok bitti — ilacı yenile</div>
+      <div class="alarmbtn">${icon('alarm',15,'#0F766E')}Bu ilaç için alarm kur</div>
+    </div>
+
+    <div class="medcard">
+      <div class="medhead">
+        <div class="medicon" style="background:rgba(15,118,110,.16)">${icon('medication',22,'#0F766E')}</div>
+        <div style="flex:1;min-width:0">
+          <div class="medname">Metformin 1000</div>
+          <div class="medsub">Son alım: 14.12 08:12</div>
+        </div>
+        <span class="pill-tag" style="background:rgba(15,118,110,.16);color:#0F766E">Yüksek</span>
+      </div>
+      <div class="track"><i style="width:66%;background:#0F766E"></i></div>
+      <div class="stats">
+        <div class="stat"><div class="l">Stok</div><div class="v">28 adet</div></div>
+        <div class="stat"><div class="l">Yeter</div><div class="v">~14 gün</div></div>
+        <div class="stat"><div class="l">Bitiş</div><div class="v">27.12</div></div>
+      </div>
+      <div class="alarmbtn">${icon('alarm',15,'#0F766E')}Bu ilaç için alarm kur</div>
+    </div>
+
+    <div class="medcard">
+      <div class="medhead">
+        <div class="medicon" style="background:rgba(255,200,87,.28)">${icon('medication',22,'#8A6100')}</div>
+        <div style="flex:1;min-width:0">
+          <div class="medname">Coraspin 100</div>
+          <div class="medsub">Son alım: 14.12 08:12</div>
+        </div>
+        <span class="pill-tag" style="background:rgba(255,200,87,.34);color:#8A6100">Orta</span>
+      </div>
+      <div class="track"><i style="width:44%;background:#C9962B"></i></div>
+      <div class="stats">
+        <div class="stat"><div class="l">Stok</div><div class="v">19 adet</div></div>
+        <div class="stat"><div class="l">Yeter</div><div class="v">~19 gün</div></div>
+        <div class="stat"><div class="l">Bitiş</div><div class="v">02.01</div></div>
+      </div>
+      <div class="alarmbtn">${icon('alarm',15,'#0F766E')}Bu ilaç için alarm kur</div>
+    </div>
+  </div>
+  ${navbar(1)}
+</div>`;
+
+S.alarms = ()=>`
+<div class="screen">
+  ${statusbar()}
+  <div class="appbar">
+    <h1>Alarmlarım</h1>
+  </div>
+  <div class="body" style="gap:10px;padding-bottom:0">
+    <div class="alarmcard">
+      <div class="alarmtime"><span class="t mono">09:00</span><span class="d">Her gün</span></div>
+      <div class="alarmmid">
+        <div class="alarmname">${icon('medication',15,'#0F766E')}Sabah – Metformin</div>
+        <div class="alarmsub">Sonraki: 8 sa 58 dk</div>
+      </div>
+      <span class="switch"></span>
+    </div>
+    <div class="alarmcard">
+      <div class="alarmtime"><span class="t mono">21:00</span><span class="d">Her gün</span></div>
+      <div class="alarmmid">
+        <div class="alarmname">${icon('medication',15,'#0F766E')}Akşam – Coraspin</div>
+        <div class="alarmsub">Sonraki: 11 sa 58 dk</div>
+      </div>
+      <span class="switch"></span>
+    </div>
+    <div class="alarmcard">
+      <div class="alarmtime"><span class="t mono">13:30</span><span class="d">Hafta içi</span></div>
+      <div class="alarmmid">
+        <div class="alarmname">${icon('medication',15,'#0F766E')}Öğle – Parol</div>
+        <div class="alarmsub">Sonraki: 4 sa 28 dk</div>
+      </div>
+      <span class="switch"></span>
+    </div>
+  </div>
+  <div class="fab">${icon('add',18,'#0D5C56')}Alarm ekle</div>
+  ${navbar(2)}
+</div>`;
+
+S.ring = ()=>`
+<div class="screen ring">
+  ${statusbar()}
+  <div class="halo"><div class="halo2">${icon('alarm',38,'#0F766E')}</div></div>
+  <div class="label">İLAÇ ZAMANI</div>
+  <div class="time mono">09:00</div>
+  <div class="med">Sabah – Metformin 1000</div>
+  <div class="spacer"></div>
+  <div style="width:100%">
+    <div class="btn block">${icon('check',20,'#fff')}Aldım</div>
+    <div style="height:10px"></div>
+    <div class="btn block outline">${icon('snooze',19,'#0F766E')}10 dakika ertele</div>
+    <div class="close">Kapat</div>
+  </div>
+  <div class="foot"></div>
+</div>`;
+
+S.taken = ()=>`
+<div class="screen" style="background:linear-gradient(170deg,#F3FAF8 0%,#E4F2EF 100%)">
+  ${statusbar()}
+  <div style="display:flex;flex-direction:column;align-items:center;padding:56px 22px 0;flex:1">
+    <div style="width:120px;height:120px;border-radius:60px;background:rgba(23,178,106,.14);display:grid;place-items:center;box-shadow:0 0 0 14px rgba(23,178,106,.06)">
+      <div style="width:82px;height:82px;border-radius:41px;background:#17B26A;display:grid;place-items:center">
+        ${icon('check',42,'#fff')}
+      </div>
+    </div>
+    <div style="margin-top:26px;font-size:11.5px;font-weight:700;letter-spacing:2.4px;color:#0D5C56">ALINDI</div>
+    <div class="mono" style="margin-top:8px;font-size:40px;font-weight:700;color:#0A1512;letter-spacing:1px">09:00</div>
+    <div style="margin-top:4px;font-size:15px;font-weight:600;color:#1C1B1F">Sabah · Metformin 1000</div>
+
+    <div style="width:100%;margin-top:26px;background:#fff;border-radius:16px;padding:2px 16px;box-shadow:0 2px 10px rgba(10,21,18,.05)">
+      <div class="kv"><span class="k">Kutu</span><span class="v">Sustu · LCD ALINDI</span></div>
+      <div class="kv"><span class="k">Telefon</span><span class="v">Alarm kapandı</span></div>
+      <div class="kv"><span class="k">Sonraki doz</span><span class="v mono">13:00</span></div>
+    </div>
+
+    <div style="flex:1"></div>
+    <div class="btn block" style="margin-bottom:14px">${icon('medication',19,'#fff')}İlaçlarıma dön</div>
+  </div>
+</div>`;
+
+function bars(level){
+  const h=[4,7,10,14];
+  return `<span class="bars">${h.map((x,i)=>`<i class="${i<level?'on':''}" style="height:${x}px"></i>`).join('')}</span>`;
+}
+
+S.scan = ()=>`
+<div class="screen">
+  ${statusbar()}
+  <div class="appbar">
+    <div class="icon back">${icon('back',22,'#1C1B1F')}</div>
+    <h1>Cihaz seç</h1>
+    <div class="icon">${icon('refresh',22,'#1C1B1F')}</div>
+  </div>
+  <div class="body" style="gap:10px">
+    <div class="scanhint"><span class="spinner"></span>Yakındaki MediBot cihazları aranıyor…</div>
+    <div class="scanrow">
+      <div class="scanicon">${icon('bluetooth',20,'#0D5C56')}</div>
+      <div style="flex:1;min-width:0">
+        <div class="scanname mono">PROV_MB-705D91DF948C</div>
+        <div class="scansub">MediBot kutusu</div>
+      </div>
+      ${bars(4)}<span class="rssi">-46 dBm</span>
+    </div>
+    <div class="scanrow" style="opacity:.72">
+      <div class="scanicon" style="background:rgba(0,0,0,.06)">${icon('bluetooth',20,'#49454F')}</div>
+      <div style="flex:1;min-width:0">
+        <div class="scanname mono">PROV_MB-705D91DF948C</div>
+        <div class="scansub">Daha önce eşleşti</div>
+      </div>
+      ${bars(2)}<span class="rssi">-71 dBm</span>
+    </div>
+    <div class="scanrow" style="opacity:.45">
+      <div class="scanicon" style="background:rgba(0,0,0,.06)">${icon('bluetooth',20,'#49454F')}</div>
+      <div style="flex:1;min-width:0">
+        <div class="scanname mono">MI-Band-7F2A</div>
+        <div class="scansub">Diğer cihaz</div>
+      </div>
+      ${bars(1)}<span class="rssi">-88 dBm</span>
+    </div>
+  </div>
+</div>`;
+
+S.wifi = ()=>`
+<div class="screen">
+  ${statusbar()}
+  <div class="appbar">
+    <div class="icon back">${icon('back',22,'#1C1B1F')}</div>
+    <h1>Wi-Fi seç</h1>
+  </div>
+  <div class="body" style="gap:8px">
+    <div class="scanhint" style="margin:0 2px 4px">Kutunun bağlanacağı ağı seç</div>
+    <div class="wifirow sel">
+      <div class="scanicon">${icon('wifi',21,'#0D5C56')}</div>
+      <div style="flex:1;min-width:0">
+        <div class="scanname">R12</div>
+        <div class="scansub">Kayıtlı ağ</div>
+      </div>
+      ${bars(4)}
+    </div>
+    <div class="wifirow">
+      <div class="scanicon" style="background:rgba(0,0,0,.06)">${icon('wifi',21,'#49454F')}</div>
+      <div style="flex:1;min-width:0"><div class="scanname">Evim</div><div class="scansub">WPA2</div></div>
+      ${bars(3)}
+    </div>
+    <div class="wifirow">
+      <div class="scanicon" style="background:rgba(0,0,0,.06)">${icon('wifi',21,'#49454F')}</div>
+      <div style="flex:1;min-width:0"><div class="scanname">TTNET_5G</div><div class="scansub">WPA2</div></div>
+      ${bars(2)}
+    </div>
+    <div class="field">Şifre<span class="val">••••••••</span></div>
+    <div style="flex:1"></div>
+    <div class="btn block" style="margin-bottom:16px">${icon('send',18,'#fff')}Kutuya gönder</div>
+  </div>
+</div>`;
+
+S.done = ()=>`
+<div class="screen">
+  ${statusbar()}
+  <div class="appbar"><h1>Kurulum Tamamlandı</h1></div>
+  <div class="body">
+    <div class="donehero">
+      <div class="doneico">${icon('check',30,'#17B26A')}</div>
+      <div style="flex:1;min-width:0">
+        <div class="donetitle">Kutu internete bağlandı</div>
+        <div class="donesub">Sunucudan doğrulandı · 2.1.21</div>
+      </div>
+    </div>
+
+    <div class="surface flat" style="margin-top:18px;padding:4px 16px">
+      <div class="kv"><span class="k">${icon('router',17,'#49454F')}Wi-Fi</span><span class="v">R12</span></div>
+      <div class="kv"><span class="k">${icon('cloud',17,'#49454F')}Sunucu</span><span class="v mono">10.232.22.210:8000</span></div>
+      <div class="kv"><span class="k">${icon('bluetooth',17,'#49454F')}Cihaz</span><span class="v mono">MB-705D91DF948C</span></div>
+    </div>
+
+    <div class="codebig">
+      <div class="c mono">K4P-9ZT</div>
+      <div class="h">Telegram'da /baglan K4P-9ZT yaz</div>
+    </div>
+
+    <div style="flex:1"></div>
+    <div class="btn block" style="margin-bottom:10px">${icon('medication',19,'#fff')}İlaçlarıma git</div>
+    <div class="linkbtn" style="margin-top:0;margin-bottom:12px">Bitir</div>
+  </div>
+</div>`;
+
+S.pop = ()=>`
+<div class="screen">
+  ${statusbar()}
+  <div class="appbar"><h1>Güvenlik</h1></div>
+  <div class="body">
+    <div class="popwrap">
+      <div class="popticon">${icon('router',32,'#0D5C56')}</div>
+      <div class="poptitle">Kutunun üstündeki PoP kodunu gir</div>
+      <div class="popsub">Kutunun ekranında ya da altındaki etikette 7 haneli kod yazar. Bu kod cihazın sizin olduğunu doğrular.</div>
+      <div class="pinrow">
+        <div class="pinbox mono">F</div><div class="pinbox mono">E</div><div class="pinbox mono">V</div>
+        <div class="pinbox mono">D</div><div class="pinbox mono">M</div><div class="pinbox mono">3</div>
+        <div class="pinbox mono">C</div>
+      </div>
+      <div class="btn block" style="margin-top:26px">${icon('check',18,'#fff')}Doğrula</div>
+    </div>
+  </div>
+</div>`;
+
+const key = new URLSearchParams(location.search).get('s') || 'device';
+document.getElementById('root').innerHTML = (S[key]||S.device)();
+</script>
+</body>
+</html>

@@ -1,0 +1,576 @@
+﻿<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>MediBot · Teknik Şema ve Bağlantı Noktaları</title>
+<meta name="description" content="MediBot teknik şeması: Android uygulaması, ESP32/Deneyap Kart 1A v2 bağlantı şeması, sunucu uç noktaları, BLE provisioning ve alarm veri akışı." />
+<meta name="theme-color" content="#05080c" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23070f13'/%3E%3Cpath d='M16 8v16M8 16h16' stroke='%233ff0c4' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="./assets/css/fonts.css" />
+<style>
+  :root{
+    --bg:#05080c; --panel:#0b1317; --panel2:#0e181d;
+    --line:#1c2b32; --line2:#2a3d45;
+    --ink:#eaf3f6; --muted:#93a8b0; --faint:#6b8088;
+    --teal:#3ff0c4; --indigo:#7b93ff; --amber:#ffb56b; --red:#ff6b7a;
+    --mono: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+    --font: "Sora", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --r:16px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth; overflow-x:hidden}
+  body{
+    margin:0; overflow-x:hidden; background:
+      radial-gradient(900px 500px at 15% -10%, rgba(63,240,196,.09), transparent 60%),
+      radial-gradient(800px 500px at 90% 5%, rgba(123,147,255,.09), transparent 60%),
+      var(--bg);
+    color:var(--ink); font-family:var(--font); line-height:1.65;
+    -webkit-font-smoothing:antialiased;
+  }
+  a{color:var(--teal); text-decoration:none}
+  a:hover{text-decoration:underline}
+  .wrap{max-width:1180px; margin:0 auto; padding:0 22px}
+  header.top{
+    position:sticky; top:0; z-index:20; backdrop-filter:blur(14px);
+    background:rgba(5,8,12,.82); border-bottom:1px solid var(--line);
+  }
+  .top__in{display:flex; align-items:center; gap:18px; height:64px}
+  .brand{display:flex; align-items:center; gap:10px; font-weight:700; color:var(--ink); font-size:1.05rem}
+  .brand svg{width:30px; height:30px}
+  .top nav{margin-left:auto; display:flex; gap:20px; flex-wrap:wrap}
+  .top nav a{color:var(--muted); font-size:.92rem; padding:6px 0; border-bottom:1px solid transparent}
+  .top nav a:hover,.top nav a.on{color:var(--ink); border-color:var(--teal); text-decoration:none}
+  .hero{padding:64px 0 30px}
+  .eyebrow{font-family:var(--mono); font-size:.76rem; letter-spacing:.14em; text-transform:uppercase; color:var(--teal); margin:0 0 12px}
+  h1{font-size:clamp(2rem,4.4vw,3.2rem); line-height:1.12; margin:0 0 16px; letter-spacing:-.02em}
+  h1 .grad{background:linear-gradient(100deg,var(--teal),var(--indigo)); -webkit-background-clip:text; background-clip:text; color:transparent}
+  .lead{max-width:760px; color:var(--muted); font-size:1.05rem; margin:0}
+  section.block{padding:26px 0}
+  h2{font-size:clamp(1.35rem,2.4vw,1.9rem); margin:0 0 6px; letter-spacing:-.01em}
+  .sub{color:var(--muted); margin:0 0 18px; font-size:.95rem}
+  .card{background:linear-gradient(180deg,var(--panel),rgba(11,19,23,.55)); border:1px solid var(--line); border-radius:var(--r); padding:18px}
+  .diagram{background:#060d11; border:1px solid var(--line2); border-radius:var(--r); padding:10px; overflow:auto; -webkit-overflow-scrolling:touch}
+  .diagram svg{display:block; width:100%; height:auto; min-width:760px}
+  .legend{display:flex; gap:18px; flex-wrap:wrap; margin-top:12px; color:var(--muted); font-size:.8rem; font-family:var(--mono)}
+  .legend i{display:inline-block; width:22px; height:0; border-top:2px solid; vertical-align:middle; margin-right:6px}
+  .grid2{display:grid; grid-template-columns:1fr 1fr; gap:18px}
+  .grid2 > *{min-width:0}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr}}
+  h3{font-size:1.02rem; margin:0 0 10px}
+  .tag{display:inline-block; font-family:var(--mono); font-size:.72rem; color:var(--teal); border:1px solid rgba(63,240,196,.3); background:rgba(63,240,196,.07); padding:2px 8px; border-radius:999px}
+  .tag--amber{color:var(--amber); border-color:rgba(255,181,107,.3); background:rgba(255,181,107,.08)}
+  .tag--indigo{color:var(--indigo); border-color:rgba(123,147,255,.3); background:rgba(123,147,255,.08)}
+  table{width:100%; border-collapse:collapse; font-size:.88rem}
+  th,td{text-align:left; padding:9px 11px; border-bottom:1px solid var(--line)}
+  th{font-family:var(--mono); font-size:.72rem; letter-spacing:.08em; text-transform:uppercase; color:var(--faint); font-weight:500}
+  td code,li code,p code{font-family:var(--mono); font-size:.86em; color:var(--teal)}
+  tbody tr:hover{background:rgba(63,240,196,.035)}
+  .mono{font-family:var(--mono); font-size:.84rem}
+  ul.clean{margin:8px 0 0; padding-left:20px; color:var(--muted)}
+  ul.clean li{margin:5px 0}
+  ul.clean b{color:var(--ink)}
+  .note{border-left:3px solid var(--amber); background:rgba(255,181,107,.06); padding:12px 15px; border-radius:0 10px 10px 0; color:var(--muted); font-size:.88rem}
+  .note b{color:var(--amber)}
+  .ok{border-left-color:var(--teal); background:rgba(63,240,196,.06)}
+  .ok b{color:var(--teal)}
+  footer{margin-top:40px; border-top:1px solid var(--line); padding:26px 0 50px; color:var(--faint); font-size:.84rem}
+  .foot{display:flex; flex-wrap:wrap; gap:16px; justify-content:space-between}
+  .foot a{color:var(--muted)}
+  .chip{font-family:var(--mono); font-size:.78rem; color:var(--muted); border:1px solid var(--line2); padding:4px 10px; border-radius:999px}
+  .flow{display:grid; grid-template-columns:repeat(5,1fr); gap:8px; margin-top:14px}
+  .flow div{border:1px solid var(--line); border-radius:12px; padding:12px; background:var(--panel2); font-size:.8rem; color:var(--muted)}
+  .flow b{display:block; color:var(--ink); font-size:.86rem; margin-bottom:4px}
+  @media(max-width:760px){.flow{grid-template-columns:1fr}}
+
+  /* ---- taşma / ölçek düzeltmeleri ---- */
+  .card, .diagram, table{max-width:100%}
+  .card{min-width:0}
+  .tablewrap{overflow-x:auto; -webkit-overflow-scrolling:touch; border-radius:12px; max-width:100%}
+  .tablewrap table{min-width:520px}
+  .card svg{max-width:100%; height:auto}
+  @media(max-width:860px){
+    .wrap{padding:0 16px}
+    .hero{padding:44px 0 20px}
+    .top__in{height:auto; padding:10px 0; flex-wrap:wrap; gap:10px}
+    .top nav{margin-left:0; width:100%; gap:14px; overflow-x:auto; flex-wrap:nowrap; padding-bottom:2px}
+    .top nav a{white-space:nowrap; font-size:.86rem}
+    .diagram{padding:6px}
+    .diagram svg{min-width:0}
+    .card{padding:14px}
+    th,td{padding:7px 8px; font-size:.8rem}
+    .tablewrap table{min-width:460px}
+    .legend{gap:10px; font-size:.72rem}
+  }
+  @media(max-width:480px){
+    h1{font-size:1.7rem}
+    .flow div{padding:10px}
+    .chip{font-size:.72rem}
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap top__in">
+    <a class="brand" href="./index.html" aria-label="MediBot ana sayfa">
+      <svg viewBox="0 0 40 40" aria-hidden="true">
+        <rect x="1" y="1" width="38" height="38" rx="11" fill="none" stroke="#3ff0c4" stroke-opacity=".5" stroke-width="1.5"/>
+        <path d="M20 12v16M12 20h16" stroke="#3ff0c4" stroke-width="4" stroke-linecap="round"/>
+      </svg>
+      MediBot
+    </a>
+    <nav aria-label="Sayfalar">
+      <a href="./index.html">Tanıtım</a>
+      <a href="./diagram.html">Sistem akışı</a>
+      <a class="on" href="./technical.html">Teknik şema</a>
+      <a href="#pinler">Pinler</a>
+      <a href="#api">API</a>
+      <a href="#sorun">Sorun giderme</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="hero">
+    <p class="eyebrow">Teknik dokümantasyon · v2.1.21</p>
+    <h1>Sistem mimarisi ve <span class="grad">bağlantı noktaları</span></h1>
+    <p class="lead">
+      Bu sayfa; Android uygulaması, ESP32 (veya Deneyap Kart 1A v2), sunucu ve Telegram arasındaki
+      tüm bağlantıları, pin eşleşmelerini ve ağ uç noktalarını tek yerde toplar. Şemalar harici
+      kütüphane kullanmadan, doğrudan SVG olarak çizilmiştir.
+    </p>
+  </section>
+
+  <section class="block" id="mimari">
+    <h2>1 · Sistem mimarisi</h2>
+    <p class="sub">Dört katman: telefon, cihaz, sunucu ve Telegram. Telefon alarmları bu zincirden bağımsızdır.</p>
+
+    <div class="diagram">
+      <svg viewBox="0 0 1120 610" role="img" aria-label="MediBot sistem mimarisi şeması">
+        <defs>
+          <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0 0 L10 5 L0 10 z" fill="#3ff0c4"/>
+          </marker>
+          <marker id="ari" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0 0 L10 5 L0 10 z" fill="#7b93ff"/>
+          </marker>
+          <marker id="ara" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0 0 L10 5 L0 10 z" fill="#ffb56b"/>
+          </marker>
+          <style>
+            .bx{fill:#0e181d;stroke:#2a3d45;stroke-width:1.4;rx:16}
+            .bxt{fill:#eaf3f6;font:600 17px Sora,system-ui,sans-serif}
+            .bxs{fill:#93a8b0;font:12.5px ui-monospace,Consolas,monospace}
+            .wire{fill:none;stroke:#3ff0c4;stroke-width:2;marker-end:url(#ar)}
+            .wire2{fill:none;stroke:#7b93ff;stroke-width:2;marker-end:url(#ari)}
+            .wire3{fill:none;stroke:#ffb56b;stroke-width:2;marker-end:url(#ara)}
+            .dash{stroke-dasharray:6 5}
+            .lbl{fill:#3ff0c4;font:11.5px ui-monospace,Consolas,monospace}
+            .lbl2{fill:#7b93ff;font:11.5px ui-monospace,Consolas,monospace}
+            .lbl3{fill:#ffb56b;font:11.5px ui-monospace,Consolas,monospace}
+            .ic{fill:#3ff0c4;font:700 15px ui-monospace,Consolas,monospace}
+          </style>
+        </defs>
+
+        <!-- Telefon -->
+        <rect class="bx" x="28" y="56" width="250" height="198" rx="16"/>
+        <text class="bxt" x="48" y="90">Android Uygulaması</text>
+        <text class="bxs" x="48" y="118">Jetpack Compose · Kotlin</text>
+        <text class="bxs" x="48" y="142">Kurulum (BLE provisioning)</text>
+        <text class="bxs" x="48" y="164">İlaçlarım (HTTP /meds)</text>
+        <text class="bxs" x="48" y="186">Alarmlar (yerel AlarmManager)</text>
+        <text class="bxs" x="48" y="222" fill="#3ff0c4">minSdk 26 · BLE + Wi-Fi</text>
+
+        <!-- ESP32 -->
+        <rect class="bx" x="410" y="56" width="280" height="198" rx="16"/>
+        <text class="bxt" x="430" y="90">ESP32 / Deneyap Kart</text>
+        <text class="bxs" x="430" y="118">Wi-Fi STA · BLE provisioning</text>
+        <text class="bxs" x="430" y="142">16×2 I2C LCD · buzzer · LED</text>
+        <text class="bxs" x="430" y="164">LDR kapak sensörü · BOOT butonu</text>
+        <text class="bxs" x="430" y="186">NVS: pop / dkey / wifi</text>
+        <text class="bxs" x="430" y="222" fill="#3ff0c4">PROV_MB-705D91DF948C</text>
+
+        <!-- Sunucu -->
+        <rect class="bx" x="820" y="56" width="272" height="198" rx="16"/>
+        <text class="bxt" x="840" y="90">Python Sunucusu</text>
+        <text class="bxs" x="840" y="118">FastAPI + Uvicorn</text>
+        <text class="bxs" x="840" y="142">SQLite · medibot.db</text>
+        <text class="bxs" x="840" y="164">/register /poll /send</text>
+        <text class="bxs" x="840" y="186">/meds /device_status /health</text>
+        <text class="bxs" x="840" y="222" fill="#3ff0c4">0.0.0.0:8000</text>
+
+        <!-- Telegram -->
+        <rect class="bx" x="820" y="376" width="272" height="150" rx="16"/>
+        <text class="bxt" x="840" y="410">Telegram Bot API</text>
+        <text class="bxs" x="840" y="438">@MediBot56_bot</text>
+        <text class="bxs" x="840" y="462">/baglan · /ekle · /ilaclar</text>
+        <text class="bxs" x="840" y="486">/stok · /rapor · /alarmekle</text>
+        <text class="bxs" x="840" y="510" fill="#ffb56b">Kullanıcı: sohbet ID</text>
+
+        <!-- Telefon alarmı -->
+        <rect class="bx" x="28" y="376" width="250" height="150" rx="16" stroke-dasharray="7 5"/>
+        <text class="bxt" x="48" y="410">Telefon Alarmı</text>
+        <text class="bxs" x="48" y="438">AlarmScheduler + PendingIntent</text>
+        <text class="bxs" x="48" y="462">AlarmActivity (tam ekran)</text>
+        <text class="bxs" x="48" y="486">Aldım / Ertele / Kapat</text>
+        <text class="bxs" x="48" y="510" fill="#ffb56b">internet gerekmez</text>
+
+        <!-- Wi-Fi ağı -->
+        <rect class="bx" x="410" y="376" width="280" height="150" rx="16"/>
+        <text class="bxt" x="430" y="410">Yerel Ağ / Router</text>
+        <text class="bxs" x="430" y="438">2,4 GHz Wi-Fi (ESP32)</text>
+        <text class="bxs" x="430" y="462">Telefon + PC aynı ağda</text>
+        <text class="bxs" x="430" y="486">Sunucu IP: 10.232.22.210</text>
+        <text class="bxs" x="430" y="510" fill="#3ff0c4">HTTP :8000 · Site :8080</text>
+
+        <!-- Bağlantılar -->
+        <path class="wire" d="M278 135 H410"/>
+        <text class="lbl" x="288" y="124">BLE · PoP · Wi-Fi bilgisi</text>
+
+        <path class="wire" d="M690 135 H820"/>
+        <text class="lbl" x="700" y="124">HTTP :8000</text>
+
+        <path class="wire2" d="M278 188 H340 V300 H690 V188 H820"/>
+        <text class="lbl2" x="360" y="322">HTTP GET /meds?device_id=… · /device_status</text>
+
+        <path class="wire3" d="M956 254 V376"/>
+        <text class="lbl3" x="968" y="300">HTTPS Bot API</text>
+
+        <path class="wire" d="M410 451 H278" marker-end="url(#ar)"/>
+        <text class="lbl" x="288" y="441">Wi-Fi / HTTP</text>
+
+        <path class="wire2 dash" d="M153 254 V376"/>
+        <text class="lbl2" x="164" y="300">yerel, bağımsız</text>
+
+        <text class="lbl3" x="900" y="560">/sendMessage → kullanıcı</text>
+        <path class="wire3" d="M956 526 V566 H1092" marker-end="url(#ara)"/>
+
+        <text class="bxs" x="28" y="590">Kaynak: medimob/ (Android) · medibot/medibot.ino (firmware) · server.py + ilac.py (sunucu) · docs/ (site)</text>
+      </svg>
+    </div>
+
+    <div class="legend">
+      <span><i style="border-color:#3ff0c4"></i>BLE / HTTP veri yolu</span>
+      <span><i style="border-color:#7b93ff"></i>REST sorguları</span>
+      <span><i style="border-color:#ffb56b"></i>Telegram Bot API</span>
+      <span><i class="dash" style="border-color:#7b93ff"></i>telefon içi, bağımsız</span>
+    </div>
+  </section>
+
+  <section class="block" id="akis">
+    <h2>2 · Veri akışı</h2>
+    <p class="sub">Kurulumdan alarm bildirimine kadar uçtan uca sıra.</p>
+    <div class="flow">
+      <div><b>1 · Keşif</b>Telefon BLE ile <code>PROV_MB-…</code> cihazını tarar. PoP kodu seri porttan okunur.</div>
+      <div><b>2 · Provisioning</b>Wi-Fi SSID/şifre + sunucu adresi + <code>REG_KEY</code> BLE üzerinden cihaza yazılır.</div>
+      <div><b>3 · Kayıt</b>Cihaz Wi-Fi'ye bağlanır, <code>POST /register</code> ile <code>dkey</code> ve bağlanma kodu alır.</div>
+      <div><b>4 · Eşleştirme</b>Kullanıcı Telegram'da <code>/baglan KOD</code> yazar; cihaz hesaba bağlanır.</div>
+      <div><b>5 · Döngü</b>Cihaz 2 sn'de bir <code>GET /poll</code>, sonuçları <code>POST /send</code> ile gönderir.</div>
+    </div>
+    <div class="grid2" style="margin-top:18px">
+      <div class="card">
+        <h3>Kurulum (provisioning) dizisi</h3>
+        <div class="tablewrap"><table>
+          <tbody>
+            <tr><td class="mono">Telefon → ESP32</td><td>BLE tarama, PoP doğrulama</td></tr>
+            <tr><td class="mono">Telefon → ESP32</td><td>Wi-Fi SSID/parola (<code>custom-config</code>)</td></tr>
+            <tr><td class="mono">ESP32 → Router</td><td>DHCP, Wi-Fi bağlantısı</td></tr>
+            <tr><td class="mono">ESP32 → Sunucu</td><td><code>POST /register</code> → <code>dkey</code>, <code>code</code></td></tr>
+            <tr><td class="mono">Telefon → Sunucu</td><td><code>GET /device_status</code> ile doğrulama (45 sn)</td></tr>
+            <tr><td class="mono">Telefon → Kullanıcı</td><td>Bağlanma kodu + Telegram kısayolu</td></tr>
+          </tbody>
+        </table></div>
+      </div>
+      <div class="card">
+        <h3>Alarm dizisi</h3>
+        <div class="tablewrap"><table>
+          <tbody>
+            <tr><td class="mono">ESP32</td><td>Saat gelince LCD + buzzer + LED</td></tr>
+            <tr><td class="mono">ESP32 → Sunucu</td><td><code>/send</code> “alarm” olayı</td></tr>
+            <tr><td class="mono">Sunucu → Telegram</td><td><code>sendMessage</code> (sahip + yakınlar)</td></tr>
+            <tr><td class="mono">Telefon</td><td>Yerel <code>AlarmManager</code> → tam ekran uyarı</td></tr>
+            <tr><td class="mono">Kullanıcı</td><td>Aldım / Ertele / Kapat</td></tr>
+            <tr><td class="mono">Telefon → Sunucu</td><td>İlaçlarım listesi <code>/meds</code></td></tr>
+          </tbody>
+        </table></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="pinler">
+    <h2>3 · Pin bağlantı şeması</h2>
+    <p class="sub">Firmware <code>medibot/medibot.ino</code> içindeki <code>#define</code> değerleriyle birebir aynıdır. Kart seçimi dosyanın başında yapılır.</p>
+
+    <div class="card" style="margin-bottom:18px">
+      <h3>ESP32 DevKit (aktif yapılandırma) <span class="tag">BOARD_ESP32_DEVKIT</span></h3>
+      <div class="diagram">
+        <svg viewBox="0 0 1000 430" role="img" aria-label="ESP32 DevKit bağlantı şeması">
+          <defs>
+            <marker id="w1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#3ff0c4"/></marker>
+            <style>
+              .bd{fill:#0f1c21;stroke:#3ff0c4;stroke-width:1.6;rx:14}
+              .md{fill:#101b21;stroke:#2a3d45;stroke-width:1.3;rx:10}
+              .t{fill:#eaf3f6;font:600 14px Sora,system-ui,sans-serif}
+              .s{fill:#93a8b0;font:11px ui-monospace,Consolas,monospace}
+              .p{fill:#3ff0c4;font:11px ui-monospace,Consolas,monospace}
+              .ln{fill:none;stroke:#3ff0c4;stroke-width:1.7;marker-end:url(#w1)}
+              .lnr{fill:none;stroke:#ff6b7a;stroke-width:1.5}
+              .lna{fill:none;stroke:#ffb56b;stroke-width:1.7}
+            </style>
+          </defs>
+
+          <!-- board -->
+          <rect class="bd" x="330" y="40" width="340" height="350" rx="14"/>
+          <text class="t" x="500" y="74" text-anchor="middle">ESP32 DevKit</text>
+          <text class="s" x="500" y="96" text-anchor="middle">3.3V logic · 38 pin</text>
+
+          <!-- left pins -->
+          <g class="p" text-anchor="end">
+            <text x="352" y="140">GPIO34 · A0 · LDR</text>
+            <text x="352" y="182">GPIO25 · mavi LED</text>
+            <text x="352" y="224">GPIO26 · kırmızı LED</text>
+            <text x="352" y="266">GPIO27 · buzzer</text>
+            <text x="352" y="308">GPIO0 · BOOT butonu</text>
+            <text x="352" y="350">GND / 3V3 / 5V</text>
+          </g>
+
+          <!-- right pins -->
+          <g class="p" text-anchor="start">
+            <text x="648" y="140">GPIO21 · SDA</text>
+            <text x="648" y="182">GPIO22 · SCL</text>
+            <text x="648" y="224">5V · LCD VCC</text>
+            <text x="648" y="266">GND · ortak</text>
+            <text x="648" y="308">BOOT / EN</text>
+            <text x="648" y="350">USB 5V besleme</text>
+          </g>
+
+          <!-- LDR -->
+          <rect class="md" x="40" y="100" width="200" height="72" rx="10"/>
+          <text class="t" x="56" y="128">LDR + 10kΩ</text>
+          <text class="s" x="56" y="150">3V3 — LDR — A0 — 10k — GND</text>
+          <path class="ln" d="M240 136 H330"/>
+          <path class="lna" d="M60 100 V64 H300"/>
+          <text class="s" x="120" y="58" fill="#ffb56b">3V3</text>
+          <path class="lnr" d="M60 172 V205 H300"/>
+          <text class="s" x="140" y="220" fill="#ff6b7a">GND</text>
+
+          <!-- LEDs -->
+          <rect class="md" x="40" y="248" width="200" height="96" rx="10"/>
+          <text class="t" x="56" y="276">LED'ler</text>
+          <text class="s" x="56" y="298">GPIO25 → 330Ω → mavi LED → GND</text>
+          <text class="s" x="56" y="320">GPIO26 → 330Ω → kırmızı LED → GND</text>
+          <path class="ln" d="M240 290 H330"/>
+          <path class="lnr" d="M240 322 H300 V368 H650"/>
+
+          <!-- Buzzer -->
+          <rect class="md" x="760" y="100" width="200" height="72" rx="10"/>
+          <text class="t" x="776" y="128">Aktif buzzer</text>
+          <text class="s" x="776" y="150">+ GPIO27 · − GND</text>
+          <path class="ln" d="M760 136 H670"/>
+
+          <!-- LCD -->
+          <rect class="md" x="760" y="230" width="200" height="112" rx="10"/>
+          <text class="t" x="776" y="258">16×2 I2C LCD</text>
+          <text class="s" x="776" y="280">VCC → 5V</text>
+          <text class="s" x="776" y="300">GND → GND</text>
+          <text class="s" x="776" y="320">SDA → GPIO21 · SCL → GPIO22</text>
+          <text class="s" x="776" y="338" fill="#3ff0c4">adres 0x27</text>
+          <path class="ln" d="M760 286 H700 V150 H670"/>
+
+          <!-- button -->
+          <rect class="md" x="40" y="370" width="200" height="50" rx="10"/>
+          <text class="s" x="56" y="400">BOOT butonu: GPIO0 → GND</text>
+          <path class="ln" d="M240 395 H300 V316 H330"/>
+          <text class="s" x="120" y="424" fill="#93a8b0">dahili pull-up · 3 sn = kurulum modu</text>
+        </svg>
+      </div>
+      <table style="margin-top:14px">
+        <thead><tr><th>İşlev</th><th>Firmware sabiti</th><th>GPIO</th><th>Bağlantı</th></tr></thead>
+        <tbody>
+          <tr><td>LDR (kapak sensörü)</td><td><code>PIN_LDR</code></td><td>34</td><td>3V3 → LDR → GPIO34 → 10kΩ → GND (analog)</td></tr>
+          <tr><td>Mavi LED (durum)</td><td><code>PIN_BLUE</code></td><td>25</td><td>GPIO25 → 330Ω → LED → GND</td></tr>
+          <tr><td>Kırmızı LED (alarm)</td><td><code>PIN_RED</code></td><td>26</td><td>GPIO26 → 330Ω → LED → GND</td></tr>
+          <tr><td>Aktif buzzer</td><td><code>PIN_BUZ</code></td><td>27</td><td>+ GPIO27, − GND</td></tr>
+          <tr><td>BOOT / kurulum butonu</td><td><code>PIN_BTN</code></td><td>0</td><td>GPIO0 → buton → GND (INPUT_PULLUP)</td></tr>
+          <tr><td>LCD SDA</td><td>Wire SDA</td><td>21</td><td>I2C veri</td></tr>
+          <tr><td>LCD SCL</td><td>Wire SCL</td><td>22</td><td>I2C saat</td></tr>
+          <tr><td>LCD besleme</td><td><code>LCD_ADDR</code></td><td>—</td><td>5V + GND · I2C adres <code>0x27</code></td></tr>
+        </tbody>
+      </table></div>
+    </div>
+
+    <div class="card">
+      <h3>Deneyap Kart 1A v2 <span class="tag tag--indigo">BOARD_DENEYAP_1A_V2</span></h3>
+      <p class="sub" style="margin-bottom:12px">Aynı firmware, yalnızca pin eşlemesi farklı. Kart seçimi <code>#define BOARD_DENEYAP_1A_V2</code> ile yapılır.</p>
+      <div class="tablewrap"><table>
+        <thead><tr><th>İşlev</th><th>Firmware sabiti</th><th>Kart etiketi</th><th>GPIO</th><th>Bağlantı</th></tr></thead>
+        <tbody>
+          <tr><td>LDR</td><td><code>PIN_LDR</code></td><td>A0</td><td>4</td><td>3V3 → LDR → A0 → 10kΩ → GND</td></tr>
+          <tr><td>Mavi LED</td><td><code>PIN_BLUE</code></td><td>D0</td><td>1</td><td>D0 → 330Ω → LED → GND</td></tr>
+          <tr><td>Kırmızı LED</td><td><code>PIN_RED</code></td><td>D1</td><td>2</td><td>D1 → 330Ω → LED → GND</td></tr>
+          <tr><td>Buzzer</td><td><code>PIN_BUZ</code></td><td>D4</td><td>42</td><td>+ D4, − GND</td></tr>
+          <tr><td>BOOT butonu</td><td><code>PIN_BTN</code></td><td>GPKEY</td><td>0</td><td>GPIO0 → buton → GND</td></tr>
+          <tr><td>LCD SDA</td><td>Wire SDA</td><td>D10</td><td>47</td><td>I2C veri</td></tr>
+          <tr><td>LCD SCL</td><td>Wire SCL</td><td>D11</td><td>21</td><td>I2C saat</td></tr>
+        </tbody>
+      </table></div>
+
+      <div class="diagram" style="margin-top:16px">
+        <svg viewBox="0 0 1000 300" role="img" aria-label="Deneyap Kart 1A v2 bağlantı şeması">
+          <defs>
+            <marker id="w2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#7b93ff"/></marker>
+            <style>
+              .bd2{fill:#0f1c21;stroke:#7b93ff;stroke-width:1.6;rx:14}
+              .md2{fill:#101b21;stroke:#2a3d45;stroke-width:1.3;rx:10}
+              .t2{fill:#eaf3f6;font:600 13.5px Sora,system-ui,sans-serif}
+              .s2{fill:#93a8b0;font:10.5px ui-monospace,Consolas,monospace}
+              .p2{fill:#7b93ff;font:10.5px ui-monospace,Consolas,monospace}
+              .l2{fill:none;stroke:#7b93ff;stroke-width:1.7;marker-end:url(#w2)}
+            </style>
+          </defs>
+          <rect class="bd2" x="350" y="40" width="300" height="230" rx="14"/>
+          <text class="t2" x="500" y="72" text-anchor="middle">Deneyap Kart 1A v2</text>
+          <text class="s2" x="500" y="92" text-anchor="middle">ESP32-S3 · USB-C</text>
+          <g class="p2" text-anchor="end">
+            <text x="372" y="130">A0 (GPIO4) · LDR</text>
+            <text x="372" y="164">D0 (GPIO1) · mavi</text>
+            <text x="372" y="198">D1 (GPIO2) · kırmızı</text>
+            <text x="372" y="232">D4 (GPIO42) · buzzer</text>
+          </g>
+          <g class="p2" text-anchor="start">
+            <text x="628" y="130">D10 (GPIO47) · SDA</text>
+            <text x="628" y="164">D11 (GPIO21) · SCL</text>
+            <text x="628" y="198">5V · GND</text>
+            <text x="628" y="232">GPKEY (GPIO0)</text>
+          </g>
+          <rect class="md2" x="40" y="100" width="220" height="120" rx="10"/>
+          <text class="t2" x="56" y="126">Sensör / aktüatör</text>
+          <text class="s2" x="56" y="150">LDR + 10kΩ → A0</text>
+          <text class="s2" x="56" y="170">LED'ler → D0, D1</text>
+          <text class="s2" x="56" y="190">Buzzer + → D4, − → GND</text>
+          <path class="l2" d="M260 160 H350"/>
+          <rect class="md2" x="740" y="100" width="220" height="120" rx="10"/>
+          <text class="t2" x="756" y="126">16×2 I2C LCD</text>
+          <text class="s2" x="756" y="150">SDA → D10 (47)</text>
+          <text class="s2" x="756" y="170">SCL → D11 (21)</text>
+          <text class="s2" x="756" y="190">VCC 5V · GND · 0x27</text>
+          <path class="l2" d="M650 160 H740"/>
+          <text class="s2" x="380" y="296">Buton: GPKEY → GND · 3 sn basılı tut = BLE kurulum modu</text>
+        </svg>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="baglanti">
+    <h2>4 · Bağlantı noktaları ve adresler</h2>
+    <p class="sub">Kurulumda kullanılan tüm ağ, port ve kimlik bilgileri.</p>
+    <div class="card">
+      <div class="tablewrap"><table>
+        <thead><tr><th>Bileşen</th><th>Adres / port</th><th>Açıklama</th></tr></thead>
+        <tbody>
+          <tr><td>Sunucu API</td><td class="mono">http://&lt;PC-IP&gt;:8000</td><td>FastAPI; ESP32 ve Android bu adrese bağlanır</td></tr>
+          <tr><td>Panel / site</td><td class="mono">http://&lt;PC-IP&gt;:8080</td><td>Yerel testte <code>python -m http.server 8080 --directory docs</code></td></tr>
+          <tr><td>Dashboard</td><td class="mono">http://&lt;PC-IP&gt;:8000/</td><td>Basic Auth: <code>admin</code> + <code>panel_pass</code></td></tr>
+          <tr><td>BLE servis adı</td><td class="mono">PROV_MB-705D91DF948C</td><td>MAC tabanlı cihaz kimliği; uygulama <code>PROV_</code> önekini tarar</td></tr>
+          <tr><td>BLE PoP</td><td class="mono">8 karakter</td><td>Seri port / LCD; NVS <code>pop</code> alanında saklanır</td></tr>
+          <tr><td>Bağlanma kodu</td><td class="mono">XXX-XXX</td><td>Telegram <code>/baglan KOD</code>; seri portta 45 sn'de bir tekrar</td></tr>
+          <tr><td>Seri port</td><td class="mono">COMx · 115200 baud</td><td>PoP, ağ taraması, bağlanma kodu, hata logları</td></tr>
+          <tr><td>I2C LCD</td><td class="mono">0x27</td><td>16×2 karakter, 5V besleme</td></tr>
+          <tr><td>Wi-Fi bandı</td><td class="mono">2,4 GHz</td><td>ESP32 5 GHz ağları göremez; telefon ve PC aynı ağda olmalı</td></tr>
+          <tr><td>Kayıt anahtarı</td><td class="mono">REG_KEY</td><td>ESP32 ↔ sunucu ilk kayıt; firmware <code>secrets.h</code></td></tr>
+          <tr><td>Panel şifresi</td><td class="mono">panel_pass</td><td><code>config.json</code>; boşsa <code>reg_key</code> kullanılır</td></tr>
+          <tr><td>Telegram bot</td><td class="mono">@MediBot56_bot</td><td><code>bot_token</code> + <code>admin_id</code> sunucuda tanımlı</td></tr>
+        </tbody>
+      </table></div>
+      <div class="note" style="margin-top:14px">
+        <b>Güvenlik:</b> <code>bot_token</code>, <code>REG_KEY</code> ve <code>panel_pass</code> GitHub'a gönderilmez.
+        Yalnızca <code>config.example.json</code> ve <code>secrets.example.h</code> örnekleri depoda tutulur.
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="api">
+    <h2>5 · Sunucu API uç noktaları</h2>
+    <p class="sub"><code>server.py</code> içindeki gerçek rotalar. Kimlik doğrulama başlıklarıyla birlikte.</p>
+    <div class="card">
+      <div class="tablewrap"><table>
+        <thead><tr><th>Metot</th><th>Yol</th><th>Kimlik</th><th>Açıklama</th></tr></thead>
+        <tbody>
+          <tr><td><span class="tag">POST</span></td><td class="mono">/register</td><td><code>X-Reg-Key</code></td><td>Cihaz kaydı; <code>dkey</code> + bağlanma kodu döner</td></tr>
+          <tr><td><span class="tag">GET</span></td><td class="mono">/poll</td><td><code>X-Device-Id</code>, <code>X-Device-Key</code></td><td>Cihazın bekleyen komutları alması (2 sn döngü)</td></tr>
+          <tr><td><span class="tag">POST</span></td><td class="mono">/send</td><td><code>X-Device-Id</code>, <code>X-Device-Key</code></td><td>Alarm / durum / sensör olayı gönderimi; tekrar ayıklama</td></tr>
+          <tr><td><span class="tag">GET</span></td><td class="mono">/health</td><td>—</td><td>Sunucu, cihaz sayısı, Telegram durumu</td></tr>
+          <tr><td><span class="tag">GET</span></td><td class="mono">/devices</td><td>Panel</td><td>Cihaz listesi ve online durumu</td></tr>
+          <tr><td><span class="tag">GET</span></td><td class="mono">/logs</td><td>Panel</td><td>Olay / hata kayıtları</td></tr>
+          <tr><td><span class="tag">GET</span></td><td class="mono">/commands</td><td>Panel</td><td>Son gönderilen komutlar</td></tr>
+          <tr><td><span class="tag">GET</span></td><td class="mono">/meds</td><td>Panel</td><td>İlaç listesi; <code>?device_id=MB-…</code> ile filtre</td></tr>
+          <tr><td><span class="tag">GET</span></td><td class="mono">/device_status</td><td><code>X-Reg-Key</code></td><td>Kurulum doğrulaması: cihaz online mı?</td></tr>
+          <tr><td><span class="tag">GET</span></td><td class="mono">/</td><td>Panel</td><td>Web dashboard (Basic Auth)</td></tr>
+        </tbody>
+      </table></div>
+      <p class="sub" style="margin:14px 0 0">Panel kimlik doğrulaması HTTP Basic: kullanıcı <code>admin</code>, şifre <code>panel_pass</code>. Android <code>/meds</code> çağrısında <code>X-Panel-Key</code> başlığı kullanılır.</p>
+    </div>
+  </section>
+
+  <section class="block" id="sorun">
+    <h2>6 · Sorun giderme</h2>
+    <div class="grid2">
+      <div class="card">
+        <h3>Kurulum / BLE</h3>
+        <ul class="clean">
+          <li><b>Cihaz listede yok:</b> BOOT'a 3 sn bas, seri portta <code>BLE PROVISIONING MODU ACIK</code> satırını gör.</li>
+          <li><b>PoP hatalı:</b> Seri porttaki <code>PoP Kodu</code> satırını birebir gir (büyük harf).</li>
+          <li><b>Wi-Fi listesi boş:</b> Ağ 5 GHz olabilir; 2,4 GHz SSID dene. 25 sn sonra hata + otomatik tekrar.</li>
+          <li><b>Ağ görünmüyor:</b> Telefonun konum/Bluetooth izinleri açık olmalı.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Sunucu / Telegram</h3>
+        <ul class="clean">
+          <li><b>Sunucuya ulaşılamıyor:</b> <code>http://&lt;PC-IP&gt;:8000/health</code> tarayıcıda aç; Windows Firewall'da 8000'e izin ver.</li>
+          <li><b>/baglan çalışmıyor:</b> Kodu seri porttan tekrar oku; eşleşmiş cihaz için önce <code>/ayril</code>.</li>
+          <li><b>İlaçlar boş:</b> <code>device_id</code> filtresi yalnızca o cihazın kayıtlarını gösterir; panelden tümünü gör.</li>
+          <li><b>Alarm bildirimi yok:</b> Telegram sohbetinde botu başlat (<code>/start</code>).</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Telefon alarmı</h3>
+        <ul class="clean">
+          <li><b>Ekran açılmıyor:</b> Bildirim ve tam ekran izinlerini ver; pil optimizasyonundan uygulamayı muaf tut.</li>
+          <li><b>Geç çalıyor:</b> Android 12+ <code>Kesin alarm</code> iznini aç.</li>
+          <li><b>Yeniden başlatınca susuyor:</b> Uygulamayı bir kez aç; <code>AlarmRescheduleReceiver</code> alarmları geri kurar.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Donanım</h3>
+        <ul class="clean">
+          <li><b>LCD boş:</b> I2C adresi <code>0x27</code>, SDA/SCL doğru mu; 5V besleme var mı?</li>
+          <li><b>Buzzer sessiz:</b> Aktif buzzer kullan; GPIO27 (DevKit) / D4 (Deneyap).</li>
+          <li><b>LDR tepki vermiyor:</b> Seri portta <code>T… E…</code> değerlerini izle; eşiği kalibre et.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="note ok" style="margin-top:16px">
+      <b>İpucu:</b> Sorunları katman katman test et — önce <code>/health</code>, sonra seri port, sonra BLE, en son uygulama.
+      Bir katman geçmeden üsttekine geçme.
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <span>MediBot · Teknik şema · v2.1.21 · <span class="chip">ESP32 + Android + Python</span></span>
+    <span>
+      <a href="./index.html">Tanıtım</a> ·
+      <a href="./diagram.html">Sistem akışı</a> ·
+      <a href="https://github.com/YakupAkn" target="_blank" rel="noopener">GitHub</a> ·
+      <a href="https://t.me/MediBot56_bot" target="_blank" rel="noopener">Telegram</a>
+    </span>
+  </div>
+</footer>
+
+</body>
+</html>

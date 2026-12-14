@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="tr">
 <head>
 <meta charset="utf-8" />
@@ -7,9 +7,7 @@
 <meta name="description" content="MediBot sistem mimarisi: kullanıcı, Telegram Bot API, sunucu ve ESP32 arasındaki veri akışı ve örnek senaryolar." />
 <meta name="theme-color" content="#05080c" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23070f13'/%3E%3Cpath d='M16 8v16M8 16h16' stroke='%233ff0c4' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E" />
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="./assets/css/fonts.css" />
 <style>
   :root{
     --bg:#05080c; --panel:#0b1317; --panel2:#0e181d;
@@ -239,6 +237,7 @@
   <nav class="nav__links" aria-label="Sayfalar">
     <a href="./index.html">Tanıtım</a>
     <a class="is-on" href="./diagram.html">Sistem akışı</a>
+    <a href="./technical.html">Teknik şema</a>
     <a id="panelLink" href="#" target="_blank" rel="noopener">Sunucu paneli</a>
   </nav>
 </header>
@@ -272,15 +271,19 @@
         <path id="w-tg-srv"  class="wire" d="M415 180 H455" marker-end="url(#ar)"/>
         <path id="w-srv-esp" class="wire" d="M635 180 H675" marker-end="url(#ar)"/>
         <path id="w-esp-out" class="wire" d="M855 180 H895" marker-end="url(#ar)"/>
+        <path id="w-user-srv" class="wire" d="M105 250 V300 H545 V250" marker-end="url(#ar)"/>
         <path id="w-user-esp" class="wire ble" d="M105 250 V336 H765 V250" marker-end="url(#ar)"/>
         <rect class="bleBg" x="374" y="317" width="122" height="22" rx="7"/>
         <text class="bleTag" x="435" y="332" text-anchor="middle">BLE · PoP + Wi-Fi</text>
+        <rect class="bleBg" x="300" y="290" width="330" height="22" rx="7"/>
+        <text class="bleTag" x="465" y="305" text-anchor="middle">HTTP doğrudan · /meds · /device_status · /taken</text>
 
         <!-- ======= akış katmanları ======= -->
         <path id="f-user-tg" class="flow" d="M195 180 H235"/>
         <path id="f-tg-srv"  class="flow" d="M415 180 H455"/>
         <path id="f-srv-esp" class="flow" d="M635 180 H675"/>
         <path id="f-esp-out" class="flow" d="M855 180 H895"/>
+        <path id="f-user-srv" class="flow" d="M105 250 V300 H545 V250"/>
         <path id="f-user-esp" class="flow" d="M105 250 V336 H765 V250"/>
 
         <!-- ======= düğümler ======= -->
@@ -293,9 +296,9 @@
             <path d="M169 140h4"/>
           </g>
           <text class="t" x="31" y="172">Telefon</text>
-          <text class="s" x="31" y="194">Telegram uygulaması</text>
+          <text class="s" x="31" y="194">uygulama + Telegram</text>
           <rect class="chip" x="31" y="206" width="124" height="19" rx="5"/>
-          <text class="chipt" x="39" y="219">ayrıca BLE ile kurar</text>
+          <text class="chipt" x="39" y="219">HTTP + BLE</text>
         </g>
 
         <g class="node" id="n-tg">
@@ -422,6 +425,13 @@
               <small>25 sn yanıt yoksa kullanıcı uyarılır.</small>
             </span>
           </button>
+          <button data-scen="ilaclar" type="button">
+            <span class="n">5</span>
+            <span>
+              <b>İlaçlarım ekranı</b>
+              <small>Telefon sunucudan doğrudan ilaç listesini çeker.</small>
+            </span>
+          </button>
         </div>
       </section>
 
@@ -471,21 +481,22 @@
     "tg-srv":  { el: "f-tg-srv",  a: "n-tg",   b: "n-srv" },
     "srv-esp": { el: "f-srv-esp", a: "n-srv",  b: "n-esp" },
     "esp-out": { el: "f-esp-out", a: "n-esp",  b: "n-out" },
+    "user-srv":{ el: "f-user-srv",a: "n-user", b: "n-srv" },
     "user-esp":{ el: "f-user-esp",a: "n-user", b: "n-esp" },
   };
 
   // yön: 1 = çizim yönü, -1 = ters
   const SCENARIOS = {
     alarm: {
-      title: "Alarm çaldı → /aldim",
+      title: "Alarm çaldı → “Aldım”",
       steps: [
         { seg: "srv-esp", dir: -1, text: "<b>ESP32 → sunucu:</b> alarm olayı <code>/send</code> ile bildirilir.", ms: 1300 },
         { seg: "tg-srv", dir: -1, text: "<b>Sunucu → Telegram:</b> <code>sendMessage</code> ile “ilaç zamanı” gider.", ms: 1300 },
         { seg: "user-tg", dir: -1, text: "<b>Telegram → telefon:</b> bildirim kullanıcıya düşer.", ms: 1200 },
-        { seg: "user-tg", dir: 1, text: "<b>Kullanıcı → Telegram:</b> <code>/aldim</code> yazar.", ms: 1000 },
-        { seg: "tg-srv", dir: 1, text: "<b>Telegram → sunucu:</b> update okunur, komut kuyruğa yazılır.", ms: 1200 },
-        { seg: "srv-esp", dir: 1, text: "<b>Sunucu → ESP32:</b> cihaz <code>/poll</code> ile komutu alır.", ms: 1400 },
-        { seg: "esp-out", dir: 1, text: "<b>ESP32 → kutu:</b> buzzer susar, LCD <code>ALINDI OK</code> yazar.", ms: 1000 },
+        { seg: "user-srv", dir: 1, text: "<b>Telefon → sunucu (doğrudan):</b> uygulamada “Aldım” · <code>POST /taken</code>.", ms: 1400 },
+        { seg: "srv-esp", dir: 1, text: "<b>Sunucu → ESP32:</b> kuyruğa <code>/aldim</code> yazılır, cihaz <code>/poll</code> ile alır.", ms: 1500 },
+        { seg: "esp-out", dir: 1, text: "<b>ESP32 → kutu:</b> buzzer susar, LCD <code>ALINDI OK</code> yazar.", ms: 1100 },
+        { seg: "user-tg", dir: 1, text: "<b>Alternatif:</b> Telegram’a <code>/aldim</code> yazsan da aynı sonuç.", ms: 1200 },
       ],
     },
     kurulum: {
@@ -493,8 +504,9 @@
       steps: [
         { seg: "user-esp", dir: 1, text: "<b>Telefon → ESP32 (BLE):</b> PoP doğrulanır, Wi-Fi bilgisi gönderilir.", ms: 1600 },
         { seg: "srv-esp", dir: -1, text: "<b>ESP32 → sunucu:</b> <code>/register</code> + reg key. Sunucu gizli anahtar üretir.", ms: 1400 },
-        { seg: "srv-esp", dir: 1, text: "<b>Sunucu → ESP32:</b> secret ve 6 haneli bağlanma kodu döner.", ms: 1300 },
-        { seg: "user-tg", dir: 1, text: "<b>Kullanıcı → Telegram:</b> LCD'deki kodu <code>/baglan ABC-123</code> olarak yazar.", ms: 1300 },
+        { seg: "srv-esp", dir: 1, text: "<b>Sunucu → ESP32:</b> secret ve bağlanma kodu döner.", ms: 1300 },
+        { seg: "user-srv", dir: 1, text: "<b>Telefon → sunucu (doğrudan):</b> <code>/device_status</code> ile kod ve çevrimiçi durumu okunur.", ms: 1400 },
+        { seg: "user-tg", dir: 1, text: "<b>Kullanıcı → Telegram:</b> kodu <code>/baglan ABC-123</code> olarak yazar.", ms: 1300 },
         { seg: "tg-srv", dir: 1, text: "<b>Telegram → sunucu:</b> kod doğrulanır, cihaz hesaba bağlanır.", ms: 1200 },
         { seg: "srv-esp", dir: 1, text: "<b>Sunucu → ESP32:</b> <code>paired: true</code>; cihaz “hoş geldin” der.", ms: 1300 },
       ],
@@ -510,14 +522,24 @@
         { seg: "user-tg", dir: -1, text: "<b>Telegram → telefon:</b> alarm listesi görünür.", ms: 1100 },
       ],
     },
+    ilaclar: {
+      title: "İlaçlarım ekranı",
+      steps: [
+        { seg: "user-srv", dir: 1, text: "<b>Telefon → sunucu (doğrudan):</b> <code>GET /meds?device_id=…</code> · <code>X-Panel-Key</code>.", ms: 1400 },
+        { seg: "user-srv", dir: -1, text: "<b>Sunucu → telefon:</b> ilaç, stok ve kalan gün listesi JSON döner.", ms: 1300 },
+        { seg: "user-srv", dir: 1, text: "<b>Telefon → sunucu:</b> 10 sn’de bir <code>/device_status</code> ile çevrimiçi/bağlı durumu.", ms: 1400 },
+        { seg: "user-srv", dir: -1, text: "<b>Sunucu → telefon:</b> <code>online</code>, <code>paired</code>, <code>code</code>, <code>fw</code>.", ms: 1200 },
+      ],
+    },
     offline: {
       title: "Cihaz çevrimdışı",
       steps: [
         { seg: "user-tg", dir: 1, text: "<b>Kullanıcı → Telegram:</b> <code>/durum</code>", ms: 1000 },
         { seg: "tg-srv", dir: 1, text: "<b>Telegram → sunucu:</b> istek işlenir, son görülme kontrol edilir.", ms: 1200 },
         { seg: "srv-esp", dir: 1, broken: true, text: "<b>Sunucu → ESP32:</b> 25 sn'dir <code>/poll</code> yok; cihaz çevrimdışı.", ms: 1500 },
-        { seg: "tg-srv", dir: -1, text: "<b>Sunucu → Telegram:</b> “⚠️ Cihaz çevrimdışı” uyarısı.", ms: 1200 },
+        { seg: "tg-srv", dir: -1, text: "<b>Sunucu → Telegram:</b> “uyarı: cihaz çevrimdışı” mesajı.", ms: 1200 },
         { seg: "user-tg", dir: -1, text: "<b>Telegram → telefon:</b> kullanıcı durumu görür; kart panelde offline kalır.", ms: 1200 },
+        { seg: "user-srv", dir: 1, text: "<b>Telefon → sunucu:</b> uygulama kartı da “Çevrimdışı” gösterir.", ms: 1200 },
       ],
     },
   };

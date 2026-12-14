@@ -24,5 +24,10 @@ venv/
 # yerel surum yedekleri
 backups/
 
+# video ciktilari ve ara dosyalar
+cikti_videolar/
+video/node_modules/
+video/out/
+
 # gecici arsivler
 *.zip

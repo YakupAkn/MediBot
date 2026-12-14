@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="tr">
 <head>
 <meta charset="utf-8" />
@@ -7,9 +7,7 @@
 <meta name="description" content="ESP32 tabanlı akıllı ilaç hatırlatıcı. 16x2 LCD, Telegram bildirimi, BLE ile 3 dakikada kurulum." />
 <meta name="theme-color" content="#05080c" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23070f13'/%3E%3Cpath d='M16 8v16M8 16h16' stroke='%233ff0c4' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E" />
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="./assets/css/fonts.css" />
 <link rel="stylesheet" href="./assets/css/style.css" />
 </head>
 <body>
@@ -47,6 +45,7 @@
     <a href="#inside">İç donanım</a>
     <a href="#setup">Kurulum</a>
     <a href="./diagram.html">Sistem akışı</a>
+    <a href="./technical.html">Teknik şema</a>
     <a href="#errors">Hata analizi</a>
   </nav>
   <button class="nav__chip" id="gitBtn" type="button" aria-haspopup="dialog" aria-controls="gitPanel" aria-expanded="false">
@@ -58,13 +57,13 @@
 <div class="gitwin" id="gitPanel" role="dialog" aria-modal="false" aria-label="GitHub commit geçmişi" hidden>
   <div class="gitwin__bar" id="gitDrag">
     <span class="gitwin__dots"><i></i><i></i><i></i></span>
-    <span class="gitwin__title">YakupAkn / Deneyap-Akilli--lac-Kutusu</span>
-    <a class="gitwin__open" href="https://github.com/YakupAkn/Deneyap-Akilli--lac-Kutusu" target="_blank" rel="noopener">GitHub'da aç ↗</a>
+    <span class="gitwin__title">YakupAkn / MediBot</span>
+    <a class="gitwin__open" href="https://github.com/YakupAkn/MediBot" target="_blank" rel="noopener">GitHub'da aç ↗</a>
     <button class="gitwin__x" id="gitClose" type="button" aria-label="Kapat">×</button>
   </div>
   <div class="gitwin__body">
     <ol class="commits" id="commitList"></ol>
-    <p class="gitwin__foot"><span class="dot"></span> main · <b id="commitCount">30</b> commit · son push 13 Ara 2026</p>
+    <p class="gitwin__foot"><span class="dot"></span> main · <b id="commitCount">39</b> commit · son push 13 Ara 2026</p>
   </div>
 </div>
 
@@ -227,7 +226,7 @@
 
         <p class="setup__note">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 13 4 4L19 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          Kurulum sonrası 25 saniyelik canlı doğrulama: cihaz sunucuya ulaşmazsa uygulama hata ekranına düşer.
+          Kurulum sonrası 45 saniyelik canlı doğrulama: cihaz sunucuya ulaşmazsa uygulama hata ekranına düşer.
         </p>
       </div>
 
@@ -347,13 +346,13 @@
       <div class="build">
         <div class="build__copy">
           <p class="eyebrow">Üretim künyesi</p>
-          <h3 class="build__title">9 gün · 30,5 saat · 10.651 satır.</h3>
+          <h3 class="build__title">9 gün · 30,5 saat · 17.203 satır.</h3>
           <p class="build__text">
             Atölyede haftada 2 gün × 2 saat (4 oturum = 8 saat); evde 00:00–04:30 gecesi (4,5 saat), ardından 12 saatlik ek mesai ve son turda 6 saatlik tasarım–test mesaisi. Toplam <b>30,5 saat</b>. Bu sürede LCD'siz, ESP32'siz bir prototipten çalışan BLE kurulumuna,
             Telegram botuna ve bu siteye kadar tüm hat kuruldu.
           </p>
           <p class="build__text build__text--mono">
-            Kotlin 2.359 · C++ 1.763 · JavaScript 2.387 · HTML/CSS 3.399 · Python 743 satır
+            Kotlin 5.499 · C++ 1.795 · JavaScript 2.407 · HTML/CSS 3.420 · Python 1.132 · TypeScript 2.620 satır
           </p>
 
           <details class="build__details">
@@ -375,11 +374,11 @@
 
         <div class="build__grid">
           <div><strong>30,5</strong><span>toplam saat</span></div>
-          <div><strong>10.651</strong><span>satır kod</span></div>
-          <div><strong>5</strong><span>dil / katman</span></div>
+          <div><strong>17.203</strong><span>satır kod</span></div>
+          <div><strong>6</strong><span>dil / katman</span></div>
           <div><strong>15</strong><span>kütüphane</span></div>
           <div><strong>10</strong><span>atölye kurulumu</span></div>
-          <div><strong>30</strong><span>commit</span></div>
+          <div><strong>39</strong><span>commit</span></div>
         </div>
       </div>
 

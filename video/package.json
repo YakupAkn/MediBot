@@ -1,0 +1,26 @@
+{
+  "name": "medibot-video",
+  "version": "1.0.0",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "studio": "remotion studio",
+    "render": "remotion render",
+    "build": "remotion render src/index.ts"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.397",
+    "@remotion/fonts": "^4.0.397",
+    "@remotion/google-fonts": "4.0.397",
+    "react": "19.2.4",
+    "react-dom": "19.2.4",
+    "remotion": "4.0.397"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.1",
+    "@types/react": "^19.2.7",
+    "@types/react-dom": "^19.2.3",
+    "puppeteer-core": "^26.1.0",
+    "typescript": "^5.9.3"
+  }
+}

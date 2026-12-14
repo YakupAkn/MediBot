@@ -372,6 +372,15 @@ const commitList = document.getElementById("commitList");
 const commitCount = document.getElementById("commitCount");
 
 const COMMITS = [
+  ["db7103b", "android: boot/zaman değişimi alıcısı sistem yayınlarını alabilsin", "13 Ara"],
+  ["607646f", "docs: kurulum + ilaç + telefon alarmı; yeni izinler ve alarm test adımları", "13 Ara"],
+  ["4704073", "android: telefon alarmları (AlarmManager + tam ekran), üçüncü sekme, 14 test", "13 Ara"],
+  ["81e9e7d", "android: wifi tarama zaman aşımı, GATT temizliği, sunucu erişilemez hatası", "13 Ara"],
+  ["a04e22b", "sunucu/firmware: /meds cihaz filtresi, anahtar koruma, dedup, in_buf uzunluğu", "13 Ara"],
+  ["2e32c5b", "android: sanal ağ arayüzlerini keşifte atla", "13 Ara"],
+  ["55cb588", "android: otomatik sunucu keşfi, bağlanma kodu, İlaçlarım yenilendi", "13 Ara"],
+  ["e4ea126", "güncelleme v2: ilaç/stok yönetimi, panel auth, /meds, tekrar ayıklama", "13 Ara"],
+  ["048115c", "site: docs/ klasörü, 30,5 saat / 10.651 satır / 30 commit künyesi", "13 Ara"],
   ["5bf0cd7", "site: altbilgiye Telegram botu (@MediBot56_bot) ve GitHub (YakupAkn) bağlantıları", "13 Ara"],
   ["9987de1", "android: Wi-Fi/BLE sinyal çubukları, güçlü sinyal sıralaması, zengin tamamlanma ekranı", "13 Ara"],
   ["5b616e0", "diagram: yatay mimari, ikonlar, senaryo sayacı; hata #44 ve #45 çözüldü", "13 Ara"],
