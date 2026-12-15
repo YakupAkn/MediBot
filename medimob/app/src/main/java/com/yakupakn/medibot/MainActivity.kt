@@ -10,6 +10,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -40,6 +41,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -55,6 +59,7 @@ import com.yakupakn.medibot.ui.theme.MediBotTheme
 import com.yakupakn.medibot.ui.theme.themeBackgroundColor
 import kotlinx.coroutines.launch
 import kotlin.math.hypot
+import kotlin.math.max
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -104,29 +109,43 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            // Tema değişiminde merkezden dışa açılan çember animasyonu.
+            // Tema değişiminde tıklanan butondan dışa açılan çember animasyonu.
             val density = LocalDensity.current
             val configuration = LocalConfiguration.current
-            val maxRevealRadius = remember(configuration) {
-                with(density) {
-                    hypot(
-                        configuration.screenWidthDp.dp.toPx(),
-                        configuration.screenHeightDp.dp.toPx()
-                    ).toFloat() / 2f
-                }
-            }
+            val screenWidthPx = with(density) { configuration.screenWidthDp.dp.toPx() }
+            val screenHeightPx = with(density) { configuration.screenHeightDp.dp.toPx() }
             val revealRadius = remember { Animatable(0f) }
+            var revealOrigin by remember { mutableStateOf(Offset.Zero) }
+            var rootOriginInRoot by remember { mutableStateOf(Offset.Zero) }
             var pendingDark by remember { mutableStateOf<Boolean?>(null) }
             val scope = rememberCoroutineScope()
 
-            fun changeTheme(dark: Boolean) {
+            fun changeTheme(dark: Boolean, clickInRoot: Offset) {
                 if (dark == darkTheme || pendingDark != null) return
                 MediPrefs.saveThemeMode(context, if (dark) "dark" else "light")
+                // Tıklama koordinatı ekran (root) koordinatı; overlay'e göre çevir.
+                val local = clickInRoot - rootOriginInRoot
+                revealOrigin = if (local == Offset.Zero) {
+                    Offset(screenWidthPx / 2f, screenHeightPx / 2f)
+                } else local
+                val maxRadius = max(
+                    hypot(revealOrigin.x, revealOrigin.y),
+                    max(
+                        hypot(screenWidthPx - revealOrigin.x, revealOrigin.y),
+                        max(
+                            hypot(revealOrigin.x, screenHeightPx - revealOrigin.y),
+                            hypot(
+                                screenWidthPx - revealOrigin.x,
+                                screenHeightPx - revealOrigin.y
+                            )
+                        )
+                    )
+                ).toFloat()
                 pendingDark = dark
                 scope.launch {
                     revealRadius.snapTo(0f)
                     revealRadius.animateTo(
-                        targetValue = maxRevealRadius,
+                        targetValue = maxRadius,
                         animationSpec = tween(durationMillis = 550, easing = FastOutSlowInEasing)
                     )
                     darkTheme = dark
@@ -140,11 +159,17 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    Box(modifier = Modifier.fillMaxSize()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .onGloballyPositioned { coords ->
+                                rootOriginInRoot = coords.boundsInRoot().topLeft
+                            }
+                    ) {
                         RootTabs(
                             darkTheme = darkTheme,
                             elderlyMode = elderlyMode,
-                            onThemeChange = { dark -> changeTheme(dark) },
+                            onThemeChange = { dark, origin -> changeTheme(dark, origin) },
                             onElderlyModeChange = { enabled ->
                                 elderlyMode = enabled
                                 MediPrefs.saveElderlyMode(context, enabled)
@@ -159,7 +184,8 @@ class MainActivity : ComponentActivity() {
                                     .drawBehind {
                                         drawCircle(
                                             color = revealColor,
-                                            radius = revealRadius.value
+                                            radius = revealRadius.value,
+                                            center = revealOrigin
                                         )
                                     }
                             )
@@ -176,7 +202,7 @@ class MainActivity : ComponentActivity() {
 private fun RootTabs(
     darkTheme: Boolean,
     elderlyMode: Boolean,
-    onThemeChange: (Boolean) -> Unit,
+    onThemeChange: (Boolean, Offset) -> Unit,
     onElderlyModeChange: (Boolean) -> Unit,
 ) {
     val context = LocalContext.current
@@ -225,6 +251,7 @@ private fun RootTabs(
     }
 
     Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
             NavigationBar {
@@ -307,7 +334,7 @@ private fun TabContent(
     onConsumedInitial: () -> Unit,
     onSelectTab: (Int) -> Unit,
     onAlarmFromMeds: (String) -> Unit,
-    onThemeChange: (Boolean) -> Unit,
+    onThemeChange: (Boolean, Offset) -> Unit,
     onElderlyModeChange: (Boolean) -> Unit,
 ) {
     when (tab) {

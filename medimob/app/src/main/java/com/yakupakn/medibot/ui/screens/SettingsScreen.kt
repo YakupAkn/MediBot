@@ -29,8 +29,15 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -42,9 +49,13 @@ import androidx.compose.ui.unit.dp
 fun SettingsScreen(
     darkTheme: Boolean,
     elderlyMode: Boolean,
-    onThemeChange: (Boolean) -> Unit,
+    onThemeChange: (Boolean, Offset) -> Unit,
     onElderlyModeChange: (Boolean) -> Unit,
 ) {
+    // Tıklanan tema butonunun ekran üzerindeki merkezi; çember oradan büyür.
+    var lightCenter by remember { mutableStateOf(Offset.Zero) }
+    var darkCenter by remember { mutableStateOf(Offset.Zero) }
+
     Scaffold(
         topBar = {
             TopAppBar(title = { Text("Ayarlar") })
@@ -88,7 +99,10 @@ fun SettingsScreen(
                     SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                         SegmentedButton(
                             selected = !darkTheme,
-                            onClick = { onThemeChange(false) },
+                            onClick = { onThemeChange(false, lightCenter) },
+                            modifier = Modifier.onGloballyPositioned { coords ->
+                                lightCenter = coords.boundsInRoot().center
+                            },
                             shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
                             icon = {
                                 Icon(Icons.Default.LightMode, contentDescription = null)
@@ -98,7 +112,10 @@ fun SettingsScreen(
                         }
                         SegmentedButton(
                             selected = darkTheme,
-                            onClick = { onThemeChange(true) },
+                            onClick = { onThemeChange(true, darkCenter) },
+                            modifier = Modifier.onGloballyPositioned { coords ->
+                                darkCenter = coords.boundsInRoot().center
+                            },
                             shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
                             icon = {
                                 Icon(Icons.Default.DarkMode, contentDescription = null)
