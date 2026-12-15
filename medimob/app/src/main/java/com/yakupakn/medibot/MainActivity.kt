@@ -6,6 +6,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,10 +31,15 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import com.yakupakn.medibot.data.MediPrefs
 import com.yakupakn.medibot.provisioning.MediBotProvisioner
 import com.yakupakn.medibot.ui.MediBotApp
@@ -39,6 +47,9 @@ import com.yakupakn.medibot.ui.screens.AlarmListScreen
 import com.yakupakn.medibot.ui.screens.MedsScreen
 import com.yakupakn.medibot.ui.screens.SettingsScreen
 import com.yakupakn.medibot.ui.theme.MediBotTheme
+import com.yakupakn.medibot.ui.theme.themeBackgroundColor
+import kotlinx.coroutines.launch
+import kotlin.math.hypot
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -75,23 +86,67 @@ class MainActivity : ComponentActivity() {
                 mutableStateOf(MediPrefs.elderlyMode(context))
             }
 
+            // Tema değişiminde merkezden dışa açılan çember animasyonu.
+            val density = LocalDensity.current
+            val configuration = LocalConfiguration.current
+            val maxRevealRadius = remember(configuration) {
+                with(density) {
+                    hypot(
+                        configuration.screenWidthDp.dp.toPx(),
+                        configuration.screenHeightDp.dp.toPx()
+                    ).toFloat() / 2f
+                }
+            }
+            val revealRadius = remember { Animatable(0f) }
+            var pendingDark by remember { mutableStateOf<Boolean?>(null) }
+            val scope = rememberCoroutineScope()
+
+            fun changeTheme(dark: Boolean) {
+                if (dark == darkTheme || pendingDark != null) return
+                MediPrefs.saveThemeMode(context, if (dark) "dark" else "light")
+                pendingDark = dark
+                scope.launch {
+                    revealRadius.snapTo(0f)
+                    revealRadius.animateTo(
+                        targetValue = maxRevealRadius,
+                        animationSpec = tween(durationMillis = 550, easing = FastOutSlowInEasing)
+                    )
+                    darkTheme = dark
+                    pendingDark = null
+                    revealRadius.snapTo(0f)
+                }
+            }
+
             MediBotTheme(darkTheme = darkTheme, elderlyMode = elderlyMode) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    RootTabs(
-                        darkTheme = darkTheme,
-                        elderlyMode = elderlyMode,
-                        onThemeChange = { dark ->
-                            darkTheme = dark
-                            MediPrefs.saveThemeMode(context, if (dark) "dark" else "light")
-                        },
-                        onElderlyModeChange = { enabled ->
-                            elderlyMode = enabled
-                            MediPrefs.saveElderlyMode(context, enabled)
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        RootTabs(
+                            darkTheme = darkTheme,
+                            elderlyMode = elderlyMode,
+                            onThemeChange = { dark -> changeTheme(dark) },
+                            onElderlyModeChange = { enabled ->
+                                elderlyMode = enabled
+                                MediPrefs.saveElderlyMode(context, enabled)
+                            }
+                        )
+                        val targetDark = pendingDark
+                        if (targetDark != null) {
+                            val revealColor = themeBackgroundColor(targetDark, elderlyMode)
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .drawBehind {
+                                        drawCircle(
+                                            color = revealColor,
+                                            radius = revealRadius.value
+                                        )
+                                    }
+                            )
                         }
-                    )
+                    }
                 }
             }
         }
