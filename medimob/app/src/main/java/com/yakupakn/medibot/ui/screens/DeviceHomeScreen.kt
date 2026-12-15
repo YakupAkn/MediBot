@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,9 +24,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
@@ -64,8 +67,8 @@ fun DeviceHomeScreen(
     val clipboard = LocalClipboardManager.current
 
     val deviceId = remember(refreshTick) { MediPrefs.deviceId(context) }
-    val deviceName = remember(refreshTick) {
-        MediPrefs.deviceName(context).ifBlank { deviceId.ifBlank { "MediBot" } }
+    var deviceName by remember(refreshTick) {
+        mutableStateOf(MediPrefs.deviceName(context).ifBlank { deviceId.ifBlank { "MediBot" } })
     }
     val server = remember(refreshTick) { MediPrefs.server(context) }
     val key = remember(refreshTick) { MediPrefs.regKey(context) }
@@ -74,6 +77,7 @@ fun DeviceHomeScreen(
     var loaded by remember { mutableStateOf(false) }
     var copied by remember { mutableStateOf(false) }
     var confirmForget by remember { mutableStateOf(false) }
+    var showNameDialog by remember { mutableStateOf(false) }
 
     // 10 sn'de bir durumu tazele (çevrimiçi / kod / eşleşme).
     LaunchedEffect(deviceId, server, refreshTick) {
@@ -126,21 +130,36 @@ fun DeviceHomeScreen(
                         .padding(18.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    MediBotBox(
-                        online = status.online,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(150.dp)
-                    )
-
-                    Spacer(Modifier.height(10.dp))
-
+                    /* üst: cihaz ismi (çift dokununca düzenlenir) */
                     Text(
                         text = deviceName,
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .pointerInput(deviceName) {
+                                detectTapGestures(onDoubleTap = { showNameDialog = true })
+                            }
                     )
+                    Text(
+                        text = "Adı düzenlemek için çift dokun",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    Spacer(Modifier.height(8.dp))
+
+                    MediBotBox(
+                        online = status.online,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(200.dp)
+                    )
+
+                    Spacer(Modifier.height(10.dp))
+
+                    /* alt: cihaz kimliği */
                     Text(
                         text = deviceId.ifBlank { "Kimlik yok" },
                         style = MaterialTheme.typography.bodySmall,
@@ -341,6 +360,37 @@ fun DeviceHomeScreen(
         }
     }
 
+    if (showNameDialog) {
+        var nameIn by remember { mutableStateOf(deviceName) }
+        AlertDialog(
+            onDismissRequest = { showNameDialog = false },
+            title = { Text("Cihaz adı") },
+            text = {
+                OutlinedTextField(
+                    value = nameIn,
+                    onValueChange = { nameIn = it.take(40) },
+                    label = { Text("Cihaz adı") },
+                    placeholder = { Text("Örn. Annemin kutusu") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val v = nameIn.trim()
+                    if (v.isNotBlank()) {
+                        MediPrefs.get(context).edit().putString("device_name", v).apply()
+                        deviceName = v
+                    }
+                    showNameDialog = false
+                }) { Text("Kaydet") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showNameDialog = false }) { Text("Vazgeç") }
+            }
+        )
+    }
+
     if (confirmForget) {
         AlertDialog(
             onDismissRequest = { confirmForget = false },
@@ -430,108 +480,201 @@ private fun StatusChip(label: String, positive: Boolean, pulsing: Boolean = fals
 @Composable
 fun MediBotBox(online: Boolean, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
-    val body = scheme.surface
-    val bodyDark = scheme.surfaceVariant
-    val edge = scheme.outline.copy(alpha = .55f)
-    val screen = if (online) Color(0xFF0B2B26) else Color(0xFF1A2327)
-    val lcdText = if (online) Color(0xFF3FF0C4) else Color(0xFF5A6B70)
-    val led = if (online) Color(0xFF17B26A) else Color(0xFF8A5A5A)
+    val isDark = scheme.background.luminance() < 0.5f
+    val bodyTop = if (isDark) Color(0xFF2B3A42) else Color(0xFFFFFFFF)
+    val bodyBottom = if (isDark) Color(0xFF152026) else Color(0xFFDCE7EC)
+    val edge = if (isDark) Color(0xFF4B6572).copy(alpha = .8f) else Color(0xFF8FA8B4).copy(alpha = .7f)
+    val accent = Color(0xFF0F766E)
+    val accentLight = Color(0xFF2DD4BF)
+    val screenOff = Color(0xFF162326)
+    val screenOn = Color(0xFF06221D)
+    val lcdColor = if (online) Color(0xFF5CF2CE) else Color(0xFF4C6266)
+    val ledColor = if (online) Color(0xFF22C55E) else Color(0xFFB45353)
 
     Canvas(modifier) {
         val w = size.width
         val h = size.height
         val cx = w / 2f
-        val boxW = minOf(w * 0.52f, h * 1.5f)
-        val boxH = boxW * 0.52f
-        val depth = boxW * 0.16f
-        val top = h * 0.30f
+        val cy = h / 2f
+        val boxW = minOf(w * 0.62f, h * 1.65f)
+        val boxH = boxW * 0.60f
+        val radius = boxH * 0.22f
+        val left = cx - boxW / 2f
+        val top = cy - boxH / 2f
 
-        // gölge
-        drawOval(
-            color = Color.Black.copy(alpha = .10f),
-            topLeft = Offset(cx - boxW * 0.48f, top + boxH * 0.72f),
-            size = Size(boxW * 0.96f, boxH * 0.34f)
-        )
-
-        // ön yüz
-        val front = Path().apply {
-            moveTo(cx - boxW / 2f, top)
-            lineTo(cx + boxW / 2f, top)
-            lineTo(cx + boxW / 2f, top + boxH)
-            lineTo(cx - boxW / 2f, top + boxH)
-            close()
+        // yumuşak çok katmanlı zemin gölgesi
+        val shadowCx = cx
+        val shadowCy = top + boxH + boxH * 0.20f
+        repeat(6) { i ->
+            val grow = i * boxH * 0.035f
+            drawOval(
+                color = Color.Black.copy(alpha = 0.04f - i * 0.004f),
+                topLeft = Offset(shadowCx - boxW * 0.46f - grow, shadowCy - boxH * 0.11f - grow * 0.25f),
+                size = Size(boxW * 0.92f + grow * 2f, boxH * 0.22f + grow * 0.5f)
+            )
         }
-        drawPath(front, bodyDark)
-        drawPath(front, edge, style = Stroke(width = 2f))
 
-        // üst yüz (izometrik kapak)
-        val lid = Path().apply {
-            moveTo(cx - boxW / 2f, top)
-            lineTo(cx - boxW / 2f + depth, top - depth * 0.72f)
-            lineTo(cx + boxW / 2f + depth, top - depth * 0.72f)
-            lineTo(cx + boxW / 2f, top)
-            close()
-        }
-        drawPath(lid, body)
-        drawPath(lid, edge, style = Stroke(width = 2f))
-
-        // kapak çizgisi
-        drawLine(
-            color = edge,
-            start = Offset(cx - boxW * 0.30f, top - depth * 0.36f),
-            end = Offset(cx + boxW * 0.34f, top - depth * 0.36f),
-            strokeWidth = 2f
-        )
-
-        // LCD
-        val sw = boxW * 0.46f
-        val sh = boxH * 0.34f
-        val sx = cx - sw / 2f
-        val sy = top + boxH * 0.26f
+        // arka/üst gövde (hafif 3B kalınlık)
         drawRoundRect(
-            color = screen,
+            brush = Brush.verticalGradient(
+                colors = listOf(bodyTop, bodyBottom),
+                startY = top - boxH * 0.10f,
+                endY = top + boxH * 0.18f
+            ),
+            topLeft = Offset(left + boxH * 0.035f, top - boxH * 0.085f),
+            size = Size(boxW, boxH),
+            cornerRadius = CornerRadius(radius, radius)
+        )
+
+        // dış gövde
+        drawRoundRect(
+            brush = Brush.verticalGradient(
+                colors = listOf(bodyTop, bodyBottom),
+                startY = top,
+                endY = top + boxH
+            ),
+            topLeft = Offset(left, top),
+            size = Size(boxW, boxH),
+            cornerRadius = CornerRadius(radius, radius)
+        )
+        // gövde kenar çizgisi
+        drawRoundRect(
+            color = edge,
+            topLeft = Offset(left, top),
+            size = Size(boxW, boxH),
+            cornerRadius = CornerRadius(radius, radius),
+            style = Stroke(width = maxOf(1.5f, boxH * 0.012f))
+        )
+
+        // üst parlaklık şeridi
+        drawRoundRect(
+            brush = Brush.horizontalGradient(
+                colors = listOf(
+                    Color.White.copy(alpha = 0.22f),
+                    Color.White.copy(alpha = 0.04f)
+                )
+            ),
+            topLeft = Offset(left + radius * 0.8f, top + boxH * 0.065f),
+            size = Size(boxW - radius * 1.6f, boxH * 0.035f),
+            cornerRadius = CornerRadius(boxH * 0.02f, boxH * 0.02f)
+        )
+
+        // sol üstte marka noktası / çizgisi
+        drawRoundRect(
+            color = accent,
+            topLeft = Offset(left + boxW * 0.07f, top + boxH * 0.13f),
+            size = Size(boxW * 0.16f, boxH * 0.045f),
+            cornerRadius = CornerRadius(boxH * 0.025f, boxH * 0.025f)
+        )
+
+        // LCD çerçevesi
+        val sw = boxW * 0.54f
+        val sh = boxH * 0.38f
+        val sx = cx - sw / 2f
+        val sy = top + boxH * 0.24f
+        drawRoundRect(
+            brush = Brush.verticalGradient(
+                colors = listOf(Color(0xFF0A1315), Color(0xFF101C1F))
+            ),
+            topLeft = Offset(sx - sw * 0.05f, sy - sh * 0.10f),
+            size = Size(sw * 1.10f, sh * 1.20f),
+            cornerRadius = CornerRadius(sh * 0.34f, sh * 0.34f)
+        )
+        // ekran
+        drawRoundRect(
+            brush = Brush.verticalGradient(
+                colors = if (online) {
+                    listOf(Color(0xFF0E3B33), screenOn)
+                } else {
+                    listOf(Color(0xFF1E2C2F), screenOff)
+                }
+            ),
             topLeft = Offset(sx, sy),
             size = Size(sw, sh),
-            cornerRadius = CornerRadius(sh * 0.28f, sh * 0.28f)
+            cornerRadius = CornerRadius(sh * 0.26f, sh * 0.26f)
         )
-        // LCD metin çizgileri (saat + etiket)
-        val lineY = sy + sh * 0.36f
+        // ekran kenarı
         drawRoundRect(
-            color = lcdText.copy(alpha = .85f),
-            topLeft = Offset(sx + sw * 0.14f, lineY),
-            size = Size(sw * 0.30f, sh * 0.16f),
+            color = Color.White.copy(alpha = if (online) 0.16f else 0.07f),
+            topLeft = Offset(sx, sy),
+            size = Size(sw, sh),
+            cornerRadius = CornerRadius(sh * 0.26f, sh * 0.26f),
+            style = Stroke(width = maxOf(1f, boxH * 0.01f))
+        )
+        // ekran parıltısı
+        if (online) {
+            drawRoundRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        accentLight.copy(alpha = 0.22f),
+                        Color.Transparent
+                    ),
+                    startY = sy,
+                    endY = sy + sh * 0.65f
+                ),
+                topLeft = Offset(sx, sy),
+                size = Size(sw, sh * 0.65f),
+                cornerRadius = CornerRadius(sh * 0.26f, sh * 0.26f)
+            )
+        }
+
+        // LCD saat / etiket çizgileri
+        val lineY = sy + sh * 0.26f
+        drawRoundRect(
+            color = lcdColor.copy(alpha = if (online) 0.95f else 0.45f),
+            topLeft = Offset(sx + sw * 0.12f, lineY),
+            size = Size(sw * 0.34f, sh * 0.24f),
             cornerRadius = CornerRadius(sh * 0.08f, sh * 0.08f)
         )
         drawRoundRect(
-            color = lcdText.copy(alpha = .45f),
-            topLeft = Offset(sx + sw * 0.52f, lineY + sh * 0.02f),
-            size = Size(sw * 0.34f, sh * 0.12f),
+            color = lcdColor.copy(alpha = if (online) 0.55f else 0.3f),
+            topLeft = Offset(sx + sw * 0.55f, lineY + sh * 0.05f),
+            size = Size(sw * 0.30f, sh * 0.14f),
             cornerRadius = CornerRadius(sh * 0.06f, sh * 0.06f)
         )
         drawRoundRect(
-            color = lcdText.copy(alpha = .35f),
-            topLeft = Offset(sx + sw * 0.14f, lineY + sh * 0.26f),
-            size = Size(sw * 0.62f, sh * 0.10f),
+            color = lcdColor.copy(alpha = if (online) 0.42f else 0.22f),
+            topLeft = Offset(sx + sw * 0.12f, lineY + sh * 0.42f),
+            size = Size(sw * 0.60f, sh * 0.11f),
             cornerRadius = CornerRadius(sh * 0.05f, sh * 0.05f)
         )
 
-        // LED
-        drawCircle(
-            color = led,
-            radius = boxH * 0.055f,
-            center = Offset(cx - boxW * 0.40f, top + boxH * 0.83f)
-        )
-        // buzzer delikleri
-        repeat(4) { i ->
+        // LED halkası + LED
+        val ledX = left + boxW * 0.14f
+        val ledY = top + boxH * 0.78f
+        val ledR = boxH * 0.055f
+        if (online) {
             drawCircle(
-                color = edge.copy(alpha = .7f),
-                radius = boxH * 0.018f,
-                center = Offset(
-                    cx + boxW * 0.30f + i * boxH * 0.055f,
-                    top + boxH * 0.83f
-                )
+                color = ledColor.copy(alpha = 0.18f),
+                radius = ledR * 2.6f,
+                center = Offset(ledX, ledY)
             )
         }
+        drawCircle(color = ledColor, radius = ledR, center = Offset(ledX, ledY))
+        drawCircle(
+            color = Color.White.copy(alpha = 0.55f),
+            radius = ledR * 0.35f,
+            center = Offset(ledX - ledR * 0.28f, ledY - ledR * 0.28f)
+        )
+
+        // hoparlör delikleri
+        val grilleStart = cx + boxW * 0.14f
+        val grilleY = top + boxH * 0.78f
+        repeat(5) { i ->
+            drawCircle(
+                color = edge.copy(alpha = 0.55f),
+                radius = boxH * 0.022f,
+                center = Offset(grilleStart + i * boxH * 0.068f, grilleY)
+            )
+        }
+
+        // alt aksan çizgisi
+        drawRoundRect(
+            color = accent.copy(alpha = 0.35f),
+            topLeft = Offset(cx - boxW * 0.12f, top + boxH * 0.93f),
+            size = Size(boxW * 0.24f, boxH * 0.02f),
+            cornerRadius = CornerRadius(boxH * 0.01f, boxH * 0.01f)
+        )
     }
 }
 
