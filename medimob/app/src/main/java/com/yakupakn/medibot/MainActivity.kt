@@ -1,9 +1,12 @@
 package com.yakupakn.medibot
 
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -11,6 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.Medication
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -21,15 +25,19 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import com.yakupakn.medibot.data.MediPrefs
 import com.yakupakn.medibot.provisioning.MediBotProvisioner
 import com.yakupakn.medibot.ui.MediBotApp
 import com.yakupakn.medibot.ui.screens.AlarmListScreen
 import com.yakupakn.medibot.ui.screens.MedsScreen
+import com.yakupakn.medibot.ui.screens.SettingsScreen
 import com.yakupakn.medibot.ui.theme.MediBotTheme
 
 class MainActivity : ComponentActivity() {
@@ -51,24 +59,76 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
-            MediBotTheme {
+            val context = LocalContext.current
+            val prefs = remember { MediPrefs.get(context) }
+            val systemDark = isSystemInDarkTheme()
+            var darkTheme by remember {
+                mutableStateOf(
+                    when (prefs.getString("theme_mode", null)) {
+                        "dark" -> true
+                        "light" -> false
+                        else -> systemDark
+                    }
+                )
+            }
+            var elderlyMode by remember {
+                mutableStateOf(MediPrefs.elderlyMode(context))
+            }
+
+            MediBotTheme(darkTheme = darkTheme, elderlyMode = elderlyMode) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    RootTabs()
+                    RootTabs(
+                        darkTheme = darkTheme,
+                        elderlyMode = elderlyMode,
+                        onThemeChange = { dark ->
+                            darkTheme = dark
+                            MediPrefs.saveThemeMode(context, if (dark) "dark" else "light")
+                        },
+                        onElderlyModeChange = { enabled ->
+                            elderlyMode = enabled
+                            MediPrefs.saveElderlyMode(context, enabled)
+                        }
+                    )
                 }
             }
         }
     }
 }
 
-/** Üç sekme: cihaz kurulumu, ilaç listesi ve telefon alarmları. */
+/** Dört sekme: cihaz kurulumu, ilaç listesi, telefon alarmları ve ayarlar. */
 @Composable
-private fun RootTabs() {
+private fun RootTabs(
+    darkTheme: Boolean,
+    elderlyMode: Boolean,
+    onThemeChange: (Boolean) -> Unit,
+    onElderlyModeChange: (Boolean) -> Unit,
+) {
+    val context = LocalContext.current
     var tab by rememberSaveable { mutableIntStateOf(0) }
     // İlaçlarım'dan "alarm kur" denince yeni alarm etiketi buraya taşınır.
     var alarmPrefill by remember { mutableStateOf<String?>(null) }
+    var lastBackPress by remember { mutableLongStateOf(0L) }
+
+    BackHandler {
+        if (tab != 0) {
+            tab = 0
+        } else {
+            val now = System.currentTimeMillis()
+            if (now - lastBackPress <= 2000L) {
+                (context as? ComponentActivity)?.finish()
+            } else {
+                lastBackPress = now
+                Toast.makeText(
+                    context,
+                    "Çıkmak için bir kere daha geri tuşuna basın",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
 
     Scaffold(
         bottomBar = {
@@ -91,6 +151,12 @@ private fun RootTabs() {
                     icon = { Icon(Icons.Default.Alarm, contentDescription = null) },
                     label = { Text("Alarmlar") }
                 )
+                NavigationBarItem(
+                    selected = tab == 3,
+                    onClick = { tab = 3 },
+                    icon = { Icon(Icons.Default.Settings, contentDescription = null) },
+                    label = { Text("Ayarlar") }
+                )
             }
         }
     ) { padding ->
@@ -103,10 +169,16 @@ private fun RootTabs() {
                         tab = 2
                     }
                 )
-                else -> AlarmListScreen(
+                2 -> AlarmListScreen(
                     initialLabel = alarmPrefill,
                     onConsumedInitial = { alarmPrefill = null },
                     onOpenMeds = { tab = 1 }
+                )
+                else -> SettingsScreen(
+                    darkTheme = darkTheme,
+                    elderlyMode = elderlyMode,
+                    onThemeChange = onThemeChange,
+                    onElderlyModeChange = onElderlyModeChange
                 )
             }
         }

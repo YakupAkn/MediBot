@@ -6,6 +6,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.*
@@ -101,6 +102,27 @@ fun MediBotApp(
     val provisioningError by viewModel.provisioningError.collectAsState()
     val discovery by viewModel.discovery.collectAsState()
     val pairCode by viewModel.pairCode.collectAsState()
+
+    // Donanım geri tuşu: kurulum akışında bir önceki ekrana döner.
+    BackHandler(
+        enabled = currentScreen == Screen.EnterPoP ||
+            currentScreen == Screen.WifiSelect ||
+            currentScreen == Screen.FindingServer ||
+            currentScreen == Screen.ManualServer ||
+            currentScreen == Screen.ProvisioningProgress
+    ) {
+        val previous = when (currentScreen) {
+            Screen.EnterPoP -> Screen.DeviceScan
+            Screen.WifiSelect -> Screen.EnterPoP
+            Screen.FindingServer -> Screen.WifiSelect
+            Screen.ManualServer -> Screen.FindingServer
+            Screen.ProvisioningProgress -> Screen.WifiSelect
+            else -> null
+        }
+        if (previous != null) {
+            viewModel.navigateTo(previous)
+        }
+    }
 
     when (currentScreen) {
         Screen.Permissions -> {

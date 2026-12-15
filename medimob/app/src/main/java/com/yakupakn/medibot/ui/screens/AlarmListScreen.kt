@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -93,6 +94,12 @@ fun AlarmListScreen(
             editing = Alarm(hour = 9, minute = 0, label = initialLabel)
             onConsumedInitial()
         }
+    }
+
+    // Donanım geri tuşu düzenleme ekranından listeye döner.
+    BackHandler(enabled = showNew || editing != null) {
+        showNew = false
+        editing = null
     }
 
     if (showNew || editing != null) {
