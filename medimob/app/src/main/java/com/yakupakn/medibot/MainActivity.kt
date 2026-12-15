@@ -26,6 +26,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -84,6 +85,19 @@ class MainActivity : ComponentActivity() {
             }
             var elderlyMode by remember {
                 mutableStateOf(MediPrefs.elderlyMode(context))
+            }
+
+            // Yaşlı modunda ekran parlaklığını en yükseğe çıkar.
+            DisposableEffect(elderlyMode) {
+                val window = this@MainActivity.window
+                val attrs = window.attributes
+                attrs.screenBrightness = if (elderlyMode) 1f else -1f
+                window.attributes = attrs
+                onDispose {
+                    val restore = window.attributes
+                    restore.screenBrightness = -1f
+                    window.attributes = restore
+                }
             }
 
             // Tema değişiminde merkezden dışa açılan çember animasyonu.
