@@ -9,10 +9,18 @@ import android.content.IntentFilter
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.yakupakn.medibot.data.BleDeviceItem
 import com.yakupakn.medibot.data.MediPrefs
+import com.yakupakn.medibot.data.ProvisioningError
+import com.yakupakn.medibot.data.ProvisioningStep
+import com.yakupakn.medibot.data.WifiNetworkItem
+import com.yakupakn.medibot.ui.components.SwipeBackContainer
 import com.yakupakn.medibot.ui.screens.*
 
 private fun isBluetoothEnabled(context: Context): Boolean {
@@ -40,6 +48,7 @@ fun MediBotApp(
     var forceScan by remember { mutableStateOf(false) }
     var refreshTick by remember { mutableIntStateOf(0) }
     var provisioned by remember { mutableStateOf(MediPrefs.isProvisioned(context)) }
+    var showCancelProvisioning by remember { mutableStateOf(false) }
 
     DisposableEffect(Unit) {
         val receiver = object : BroadcastReceiver() {
@@ -103,28 +112,103 @@ fun MediBotApp(
     val discovery by viewModel.discovery.collectAsState()
     val pairCode by viewModel.pairCode.collectAsState()
 
-    // Donanım geri tuşu: kurulum akışında bir önceki ekrana döner.
-    BackHandler(
-        enabled = currentScreen == Screen.EnterPoP ||
-            currentScreen == Screen.WifiSelect ||
-            currentScreen == Screen.FindingServer ||
-            currentScreen == Screen.ManualServer ||
-            currentScreen == Screen.ProvisioningProgress
-    ) {
-        val previous = when (currentScreen) {
-            Screen.EnterPoP -> Screen.DeviceScan
-            Screen.WifiSelect -> Screen.EnterPoP
-            Screen.FindingServer -> Screen.WifiSelect
-            Screen.ManualServer -> Screen.FindingServer
-            Screen.ProvisioningProgress -> Screen.WifiSelect
-            else -> null
-        }
-        if (previous != null) {
-            viewModel.navigateTo(previous)
-        }
+    val finishToHome = {
+        MediPrefs.saveDevice(
+            context,
+            viewModel.deviceId,
+            viewModel.selectedDevice?.name?.removePrefix("PROV_") ?: ""
+        )
+        provisioned = true
+        forceScan = false
     }
 
-    when (currentScreen) {
+    // Kurulum tamamlandıysa geri tuşu cihaz ana ekranına döner.
+    BackHandler(enabled = currentScreen == Screen.Completion) {
+        finishToHome()
+    }
+
+    // Kurulum sürerken geri: onay sormadan işlemi iptal etme.
+    BackHandler(enabled = currentScreen == Screen.ProvisioningProgress && !showCancelProvisioning) {
+        showCancelProvisioning = true
+    }
+
+    val backTarget = when (currentScreen) {
+        Screen.EnterPoP -> Screen.DeviceScan
+        Screen.WifiSelect -> Screen.EnterPoP
+        Screen.FindingServer -> Screen.WifiSelect
+        Screen.ManualServer -> Screen.FindingServer
+        else -> null
+    }
+
+    val screenContent: @Composable (Screen) -> Unit = { screen ->
+        ProvisioningContent(
+            screen = screen,
+            viewModel = viewModel,
+            discoveredDevices = discoveredDevices,
+            isScanningBle = isScanningBle,
+            wifiList = wifiList,
+            isScanningWifi = isScanningWifi,
+            wifiScanError = wifiScanError,
+            verifySkipped = verifySkipped,
+            provisioningStep = provisioningStep,
+            provisioningError = provisioningError,
+            discovery = discovery,
+            pairCode = pairCode,
+            onOpenMeds = onOpenMeds,
+            onCompletionFinished = finishToHome,
+        )
+    }
+
+    if (backTarget != null) {
+        SwipeBackContainer(
+            enabled = true,
+            onBack = { viewModel.navigateTo(backTarget) },
+            background = { screenContent(backTarget) }
+        ) {
+            screenContent(currentScreen)
+        }
+    } else {
+        screenContent(currentScreen)
+    }
+
+    if (showCancelProvisioning) {
+        AlertDialog(
+            onDismissRequest = { showCancelProvisioning = false },
+            title = { Text("Kurulum iptal edilsin mi?") },
+            text = { Text("Cihaz kurulumu devam ediyor. Geri dönersen kurulum baştan yapılmalıdır.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showCancelProvisioning = false
+                    viewModel.navigateTo(Screen.WifiSelect)
+                }) { Text("Evet, geri dön") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCancelProvisioning = false }) {
+                    Text("Kuruluma devam et")
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun ProvisioningContent(
+    screen: Screen,
+    viewModel: ProvisioningViewModel,
+    discoveredDevices: List<BleDeviceItem>,
+    isScanningBle: Boolean,
+    wifiList: List<WifiNetworkItem>,
+    isScanningWifi: Boolean,
+    wifiScanError: String?,
+    verifySkipped: Boolean,
+    provisioningStep: ProvisioningStep,
+    provisioningError: ProvisioningError?,
+    discovery: DiscoveryState,
+    pairCode: String?,
+    onOpenMeds: () -> Unit,
+    onCompletionFinished: () -> Unit,
+) {
+    when (screen) {
         Screen.Permissions -> {
             PermissionsScreen(
                 onPermissionsGranted = {
@@ -178,11 +262,6 @@ fun MediBotApp(
                 onRetry = { viewModel.retryProvisioning() },
                 onReset = { viewModel.resetFlow() },
                 onSuccessFinished = {
-                    MediPrefs.saveDevice(
-                        context,
-                        viewModel.deviceId,
-                        viewModel.selectedDevice?.name?.removePrefix("PROV_") ?: ""
-                    )
                     viewModel.navigateTo(Screen.Completion)
                 }
             )
@@ -197,15 +276,7 @@ fun MediBotApp(
                 verified = !verifySkipped,
                 onRefreshCode = { viewModel.refreshPairCode() },
                 onOpenMeds = onOpenMeds,
-                onFinish = {
-                    MediPrefs.saveDevice(
-                        context,
-                        viewModel.deviceId,
-                        viewModel.selectedDevice?.name?.removePrefix("PROV_") ?: ""
-                    )
-                    provisioned = true
-                    forceScan = false
-                }
+                onFinish = onCompletionFinished
             )
         }
     }
