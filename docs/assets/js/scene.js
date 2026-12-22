@@ -14,7 +14,7 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 
 /* ---------- Sabitler ---------- */
 
-const CASE = { w: 3.4, h: 1.95, d: 1.75, t: 0.14 };
+const CASE = { w: 3.4, h: 1.05, d: 1.75, t: 0.12 };
 const LCD = { w: 1.42, h: 0.54 };
 const HINGE_Y = -CASE.h / 2;
 const HINGE_Z = CASE.d / 2;
@@ -518,8 +518,16 @@ export function createScene(canvas, labelEls = {}) {
     new THREE.PlaneGeometry(0.94, 0.24),
     new THREE.MeshBasicMaterial({ map: brandTex, transparent: true, opacity: 0.6, depthWrite: false })
   );
-  brand.position.set(0, -0.62, D / 2 + 0.004);
+  brand.position.set(0, -0.08, D / 2 + 0.004);
+  brand.scale.setScalar(0.86);
   body.add(brand);
+
+  // iç bölme: sol (LCD/elektronik) | sağ (tutamaçlı kapak altındaki ilaç bölmesi)
+  const divider = new THREE.Mesh(rounded(0.10, H - T, D - 2 * T - 0.01, 0.025, 2), caseMat);
+  divider.position.set(SPLIT_X, T / 2, 0);
+  divider.castShadow = true;
+  divider.receiveShadow = true;
+  body.add(divider);
 
   /* ---------- Üst kapak (yeşil yüzey + LCD yuvası + pembe kapak) ---------- */
 
@@ -595,24 +603,24 @@ export function createScene(canvas, labelEls = {}) {
   // pembe kapak (üst yüzeyin sağ ~1/3'ü)
   const lidW = W / 2 - SPLIT_X;
   const lidX = SPLIT_X + lidW / 2;
-  const lid = new THREE.Mesh(rounded(lidW, 0.15, D - 0.015, 0.045, 3), lidMat);
+  const lid = new THREE.Mesh(rounded(lidW, 0.12, D - 0.015, 0.04, 3), lidMat);
   lid.position.set(lidX, 0.0, holeLocalZ);
   lid.castShadow = true;
   lid.receiveShadow = true;
   door.add(lid);
 
   // pembe kapağın alt gölge/kenar çizgisi
-  const lidSeam = new THREE.Mesh(rounded(lidW + 0.005, 0.05, D - 0.008, 0.03, 2), lidDarkMat);
-  lidSeam.position.set(lidX, -0.055, holeLocalZ);
+  const lidSeam = new THREE.Mesh(rounded(lidW + 0.005, 0.045, D - 0.008, 0.028, 2), lidDarkMat);
+  lidSeam.position.set(lidX, -0.05, holeLocalZ);
   door.add(lidSeam);
 
   // pembe kapaktaki tutamak (çıkıntı)
-  const tab = new THREE.Mesh(rounded(0.34, 0.09, 0.16, 0.022, 2), lidMat);
-  tab.position.set(lidX, 0.115, holeLocalZ);
+  const tab = new THREE.Mesh(rounded(0.34, 0.075, 0.16, 0.02, 2), lidMat);
+  tab.position.set(lidX, 0.095, holeLocalZ);
   tab.castShadow = true;
   door.add(tab);
-  const tabBase = new THREE.Mesh(rounded(0.38, 0.03, 0.20, 0.012, 2), lidDarkMat);
-  tabBase.position.set(lidX, 0.076, holeLocalZ);
+  const tabBase = new THREE.Mesh(rounded(0.38, 0.026, 0.20, 0.01, 2), lidDarkMat);
+  tabBase.position.set(lidX, 0.062, holeLocalZ);
   door.add(tabBase);
 
   // alt LED şeridi (durum) — ön yüzün altında ince
@@ -620,7 +628,7 @@ export function createScene(canvas, labelEls = {}) {
     color: 0x0c1a18, emissive: COL.teal, emissiveIntensity: 1.6, roughness: 0.4,
   });
   const strip = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.026, 0.012), stripMat);
-  strip.position.set(0, -H / 2 + 0.25, D / 2 + 0.006);
+  strip.position.set(0, -H / 2 + 0.16, D / 2 + 0.006);
   body.add(strip);
 
   /* ---------- İç donanım ---------- */
@@ -670,13 +678,13 @@ export function createScene(canvas, labelEls = {}) {
     ctx.fillText("SN  MB-705D91DF948C", 54, 430);
   });
   const wallLabel = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.9, 0.95),
+    new THREE.PlaneGeometry(0.94, 0.47),
     new THREE.MeshStandardMaterial({
       map: wallTex, transparent: true, roughness: 0.85, metalness: 0.05,
       depthWrite: false,
     })
   );
-  wallLabel.position.set(-0.5, 0.42, -D / 2 + T + 0.017);
+  wallLabel.position.set(-0.55, 0.10, -D / 2 + T + 0.017);
   inside.add(wallLabel);
 
   // iç köşe profilleri (kabuk duvarlarını okutur, boşluğu böler)
@@ -734,17 +742,17 @@ export function createScene(canvas, labelEls = {}) {
   const goldMat = metal(COL.gold, 0.28, 1);
   const chipMat = new THREE.MeshStandardMaterial({ color: COL.black, roughness: 0.45, metalness: 0.35 });
 
-  const PCB_W = 2.92;
+  const PCB_W = 2.0;
   const PCB_D = 0.86;
   const pcb = new THREE.Mesh(rounded(PCB_W, 0.05, PCB_D, 0.012, 2), pcbMat);
-  pcb.position.set(0, deckY - 0.025, pcbZ);
+  pcb.position.set(-0.53, deckY - 0.025, pcbZ);
   pcb.castShadow = true;
   pcb.receiveShadow = true;
   inside.add(pcb);
 
   // montaj ayakları
   const standMat = new THREE.MeshStandardMaterial({ color: 0x16232a, roughness: 0.6, metalness: 0.45 });
-  [[-1.36, pcbZ - 0.32], [1.36, pcbZ - 0.32], [-1.36, pcbZ + 0.32], [1.36, pcbZ + 0.32]].forEach(([x, z]) => {
+  [[-1.36, pcbZ - 0.32], [0.30, pcbZ - 0.32], [-1.36, pcbZ + 0.32], [0.30, pcbZ + 0.32]].forEach(([x, z]) => {
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.056, 0.07, 12), standMat);
     post.position.set(x, deckY - 0.085, z);
     inside.add(post);
@@ -801,17 +809,17 @@ export function createScene(canvas, labelEls = {}) {
   const term = new THREE.Mesh(rounded(0.4, 0.13, 0.26, 0.014, 2), new THREE.MeshStandardMaterial({
     color: 0x22744b, roughness: 0.65, metalness: 0.15,
   }));
-  term.position.set(0.45, deckY + 0.065, pcbZ + 0.3);
+  term.position.set(0.16, deckY + 0.065, pcbZ + 0.34);
   term.castShadow = true;
   inside.add(term);
   for (let i = 0; i < 4; i++) {
     const s2 = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.028, 10), metal(0xc8ced2, 0.35, 1));
-    s2.position.set(0.31 + i * 0.093, deckY + 0.135, pcbZ + 0.3);
+    s2.position.set(0.01 + i * 0.093, deckY + 0.135, pcbZ + 0.34);
     inside.add(s2);
   }
 
   /* --- kondansatörler --- */
-  [[1.18, pcbZ - 0.1, 0.045, 0.12], [1.3, pcbZ + 0.03, 0.034, 0.09]].forEach(([x, z, r, hh]) => {
+  [[-0.20, pcbZ - 0.12, 0.045, 0.12], [-0.34, pcbZ + 0.04, 0.034, 0.09]].forEach(([x, z, r, hh]) => {
     const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, hh, 16), new THREE.MeshStandardMaterial({
       color: 0x1e2d36, roughness: 0.42, metalness: 0.55,
     }));
@@ -825,7 +833,7 @@ export function createScene(canvas, labelEls = {}) {
 
   /* --- buzzer --- */
   const buzzerG = new THREE.Group();
-  buzzerG.position.set(1.02, deckY, pcbZ + 0.02);
+  buzzerG.position.set(0.10, deckY, pcbZ - 0.2);
   inside.add(buzzerG);
   const buzzerBody = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.125, 30), new THREE.MeshStandardMaterial({
     color: 0x0d1215, roughness: 0.5, metalness: 0.3,
@@ -900,12 +908,12 @@ export function createScene(canvas, labelEls = {}) {
   ledLightR.position.set(0.02, deckY + 0.08, pcbZ + 0.3);
   inside.add(ledLightR);
 
-  /* --- ilaç tepsisi (arka, 4 bölme) --- */
+  /* --- ilaç tepsisi (sağ bölme, tutamaçlı pembe kapağın altı, 2 bölme) --- */
   const tray = new THREE.Group();
-  tray.position.set(0, floorY + 0.012, trayZ);
+  tray.position.set(1.09, floorY + 0.012, -0.2);
   inside.add(tray);
 
-  const trayW = 2.92, trayD = 0.6, wallH = 0.16;
+  const trayW = 0.84, trayD = 0.72, wallH = 0.14;
   const trayMat = new THREE.MeshStandardMaterial({ color: 0x6f8288, roughness: 0.58, metalness: 0.16 });
   const trayBase = new THREE.Mesh(rounded(trayW, 0.026, trayD, 0.012, 2), trayMat);
   trayBase.position.y = 0.013;
@@ -928,7 +936,7 @@ export function createScene(canvas, labelEls = {}) {
   });
 
   // bölmeler + etiketler + haplar
-  const bayW = trayW / 4;
+  const bayW = trayW / 2;
   const labelCanvas = (n) => {
     const c = document.createElement("canvas");
     c.width = 192; c.height = 96;
@@ -956,7 +964,7 @@ export function createScene(canvas, labelEls = {}) {
   const pillGeo = new THREE.CapsuleGeometry(0.024, 0.038, 4, 10);
   const pills = [];   // { mesh, cx, z, vx, vz } — yer çekimi ile kayan haplar
 
-  for (let c = 0; c < 4; c++) {
+  for (let c = 0; c < 2; c++) {
     const cx = -trayW / 2 + bayW * (c + 0.5);
     if (c > 0) {
       const wll = new THREE.Mesh(rounded(0.02, wallH - 0.016, trayD - 0.02, 0.006, 2), trayMat);
@@ -1000,7 +1008,7 @@ export function createScene(canvas, labelEls = {}) {
   }
 
   // tepsi tutamağı
-  const handle = new THREE.Mesh(rounded(0.46, 0.026, 0.055, 0.01, 2), new THREE.MeshStandardMaterial({
+  const handle = new THREE.Mesh(rounded(0.32, 0.026, 0.055, 0.01, 2), new THREE.MeshStandardMaterial({
     color: 0x63747a, roughness: 0.5, metalness: 0.5,
   }));
   handle.position.set(0, wallH + 0.01, trayD / 2 - 0.03);
@@ -1008,7 +1016,7 @@ export function createScene(canvas, labelEls = {}) {
 
   /* --- pil yuvası (sağ ön) --- */
   const batt = new THREE.Group();
-  batt.position.set(1.3, deckY, pcbZ + 0.24);
+  batt.position.set(-0.36, floorY + 0.02, -0.52);
   inside.add(batt);
   const battBody = new THREE.Mesh(rounded(0.34, 0.09, 0.24, 0.014, 2), new THREE.MeshStandardMaterial({
     color: 0x1a272e, roughness: 0.55, metalness: 0.3,
@@ -1039,8 +1047,8 @@ export function createScene(canvas, labelEls = {}) {
   wire([[-1.34, wy, pcbZ - 0.26], [-1.5, wy + 0.03, 0.02], [-1.46, wy + 0.05, -0.3], [-1.2, wy + 0.03, -0.42], [-1.02, wy + 0.01, -0.5]], 0xe05c5c, 0.011);
   wire([[-1.32, wy, pcbZ - 0.24], [-1.47, wy + 0.02, 0.04], [-1.43, wy + 0.035, -0.28], [-1.18, wy + 0.02, -0.4], [-1.0, wy + 0.01, -0.48]], 0x232b2f, 0.011);
   wire([[-1.3, wy, pcbZ - 0.22], [-1.44, wy + 0.015, 0.06], [-1.4, wy + 0.02, -0.26], [-1.16, wy + 0.02, -0.38], [-0.98, wy + 0.01, -0.47]], 0xe4c552, 0.009);
-  wire([[0.9, wy, pcbZ - 0.05], [1.08, wy + 0.02, -0.12], [1.06, wy + 0.02, pcbZ + 0.02], [1.02, wy + 0.01, pcbZ + 0.12]], 0x3ff0c4, 0.009);
-  wire([[0.3, wy, pcbZ + 0.2], [0.6, wy + 0.03, pcbZ + 0.28], [1.0, wy + 0.02, pcbZ + 0.3], [1.22, wy + 0.01, pcbZ + 0.26]], 0xff8a3d, 0.009);
+  wire([[0.28, wy, pcbZ - 0.05], [0.38, wy + 0.03, -0.1], [0.24, wy + 0.03, pcbZ + 0.08], [0.12, wy + 0.01, pcbZ + 0.18]], 0x3ff0c4, 0.009);
+  wire([[-0.1, wy, pcbZ + 0.2], [-0.2, wy + 0.03, 0.5], [-0.35, wy + 0.02, 0.55], [-0.48, wy + 0.01, 0.5]], 0xff8a3d, 0.009);
 
   /* --- iç aydınlatma şeridi (üst iç kenar) --- */
   const innerStrip = new THREE.Mesh(
@@ -1075,7 +1083,7 @@ export function createScene(canvas, labelEls = {}) {
   // tepeden içeri vuran ana dolgu
   const innerSpot = new THREE.SpotLight(0xeaf7ff, 0, 7.5, Math.PI * 0.42, 0.55, 1.2);
   innerSpot.position.set(0.2, 1.9, 1.9);
-  innerSpot.target.position.set(-0.15, -1.0, -0.1);
+  innerSpot.target.position.set(-0.45, floorY + 0.1, 0.1);
   rig.add(innerSpot);
   rig.add(innerSpot.target);
 
