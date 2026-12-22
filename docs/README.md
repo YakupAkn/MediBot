@@ -24,6 +24,7 @@ Tarayıcı: <http://127.0.0.1:8080/>
 - `assets/css/fonts.css` — yerel `@font-face` tanımları
 - `assets/fonts/` — Sora + IBM Plex Mono `woff2` (latin, latin-ext)
 - `assets/img/app-*.png` — gerçek uygulama ekranları
+- `assets/video/` — iki tanıtım filmi (`akis.mp4`, `urun.mp4`, sesli sürüm) ve kapak görselleri; sitede özel HTML5 oynatıcıyla oynatılır
 - `assets/js/scene.js` — three.js sahnesi
 - `vendor/` — three.js ve Chart.js (CDN yok)
 

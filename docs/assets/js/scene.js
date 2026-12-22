@@ -1190,19 +1190,23 @@ export function createScene(canvas, labelEls = {}) {
       yaw: 0.78, pitch: 0.24, dist: 18.5, cx: 0.58, cy: 0.24, lift: 0.02,
       rotY: -0.52, door: 0.02, phone: 0, glow: 0.42, mdist: 0.76, mcy: 0.52, show: 1,
     },
-    { // 2 · inside — cutaway: kapak yok, iç donanım tam kadrajda
+    { // 2 · films — filmler önde; kutu sağ üstte sönük (bölümde tamamen gizlenir)
+      yaw: 0.74, pitch: 0.22, dist: 17.5, cx: 0.60, cy: 0.26, lift: 0.02,
+      rotY: -0.46, door: 0.02, phone: 0, glow: 0.40, mdist: 0.8, mcy: 0.5, show: 0,
+    },
+    { // 3 · inside — cutaway: kapak yok, iç donanım tam kadrajda
       yaw: 0.30, pitch: 0.52, dist: 7.6, cx: -0.33, cy: 0.03, lift: 0,
       rotY: 0.16, door: 1, cut: 1, phone: 0, glow: 0.42, mdist: 1.32, mcy: 0.56, show: 1,
     },
-    { // 3 · setup — gerçek uygulama ekranı sağda; 3D sahne sadece ambiyans
+    { // 4 · setup — gerçek uygulama ekranı sağda; 3D sahne sadece ambiyans
       yaw: 0.44, pitch: 0.10, dist: 10.4, cx: 0.10, cy: 0.0, lift: 0,
       rotY: -0.26, door: 0.04, phone: 0, glow: 0.36, mdist: 1.36, mcy: 0.52, show: 0,
     },
-    { // 4 · errors — grafikler ortada, kutu sol altta sönük
+    { // 5 · indir — indirme bölümü, kutu sol altta sönük
       yaw: 0.82, pitch: 0.14, dist: 12.5, cx: -0.56, cy: -0.22, lift: 0.08,
       rotY: -0.92, door: 0.0, phone: 0, glow: 0.12, mdist: 1.4, mcy: 0.6, show: 0,
     },
-    { // 5 · footer
+    { // 6 · errors / footer
       yaw: 0.50, pitch: 0.11, dist: 17.5, cx: 0.72, cy: 0.56, lift: 0.0,
       rotY: -0.24, door: 0.0, phone: 0, glow: 0.34, mdist: 1.7, mcy: 0.62, show: 1,
     },

@@ -21,6 +21,8 @@
   <div class="bg-glow bg-glow--teal"></div>
   <div class="bg-glow bg-glow--indigo"></div>
   <div class="bg-glow bg-glow--amber"></div>
+  <div class="bg-glow bg-glow--violet"></div>
+  <div class="bg-glow bg-glow--rose"></div>
   <div class="bg-noise"></div>
 </div>
 
@@ -42,6 +44,7 @@
   </a>
   <nav class="nav__links" aria-label="Bölümler">
     <a href="#features">Özellikler</a>
+    <a href="#films">Filmler</a>
     <a href="#inside">İç donanım</a>
     <a href="#setup">Kurulum</a>
     <a href="./diagram.html">Sistem akışı</a>
@@ -136,6 +139,86 @@
           <h3>LDR ile doğrulama</h3>
           <p>Kutu kapağı açıldığında ortam ışığı değişir. MediBot bunu "ilaç alındı" sinyali olarak yorumlar.</p>
           <span class="card__tag">GPIO34 · analog</span>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="films" class="section section--films" data-scene="films">
+    <div class="wrap">
+      <div class="section__head section__head--center">
+        <p class="eyebrow">Tanıtım filmleri</p>
+        <h2 class="h2">İzle: <span class="grad">kur, çal, aldım.</span></h2>
+        <p class="section__sub">İki kısa film, tüm hikâyeyi anlatıyor. Sayfaya gelince sessizce başlar; sesi ve akışı alttaki kontrollerden yönetebilirsin.</p>
+      </div>
+
+      <div class="films">
+        <article class="film film--teal" data-film>
+          <div class="film__frame">
+            <video class="film__video" muted loop playsinline preload="metadata" poster="./assets/video/akis-poster.webp" width="1920" height="1080" aria-label="Akış tanıtım filmi: telefon, sunucu, kutu ve Telegram">
+              <source src="./assets/video/akis.mp4" type="video/mp4" />
+            </video>
+            <span class="film__sound" data-sound>sessiz</span>
+            <button class="film__big" type="button" data-act="toggle" aria-label="Akış filmini oynat">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5-11-6.5Z" fill="currentColor"/></svg>
+            </button>
+            <div class="film__controls">
+              <button class="film__btn" type="button" data-act="toggle" aria-label="Oynat veya duraklat">
+                <svg class="ico-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5-11-6.5Z" fill="currentColor"/></svg>
+                <svg class="ico-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z" fill="currentColor"/></svg>
+              </button>
+              <div class="film__track" data-track role="slider" tabindex="0" aria-label="Akış filmi ilerlemesi" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                <span class="film__fill" data-fill></span>
+              </div>
+              <span class="film__time" data-time>0:00 / 0:13</span>
+              <button class="film__btn film__btn--mute" type="button" data-act="mute" aria-label="Sesi aç">
+                <svg class="ico-mute" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4zM16 9l5 6m0-6-5 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <svg class="ico-sound" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4zM15.5 9.2a4 4 0 0 1 0 5.6M18 6.8a7.4 7.4 0 0 1 0 10.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="film__meta">
+            <div>
+              <p class="film__kicker"><i></i>Film 01 · Akış</p>
+              <h3>Akış <span>telefon → sunucu → kutu → Telegram</span></h3>
+              <p>Bir dozun baştan sona yolculuğu: BLE ile kurulum, alarm, “Aldım” onayı ve Telegram bildirimi.</p>
+            </div>
+            <span class="film__len">13 sn · 60 fps</span>
+          </div>
+        </article>
+
+        <article class="film film--amber" data-film>
+          <div class="film__frame">
+            <video class="film__video" muted loop playsinline preload="metadata" poster="./assets/video/urun-poster.webp" width="1920" height="1080" aria-label="Ürün tanıtım filmi: donanım ve uygulama turu">
+              <source src="./assets/video/urun.mp4" type="video/mp4" />
+            </video>
+            <span class="film__sound" data-sound>sessiz</span>
+            <button class="film__big" type="button" data-act="toggle" aria-label="Ürün filmini oynat">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5-11-6.5Z" fill="currentColor"/></svg>
+            </button>
+            <div class="film__controls">
+              <button class="film__btn" type="button" data-act="toggle" aria-label="Oynat veya duraklat">
+                <svg class="ico-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5-11-6.5Z" fill="currentColor"/></svg>
+                <svg class="ico-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z" fill="currentColor"/></svg>
+              </button>
+              <div class="film__track" data-track role="slider" tabindex="0" aria-label="Ürün filmi ilerlemesi" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                <span class="film__fill" data-fill></span>
+              </div>
+              <span class="film__time" data-time>0:00 / 0:17</span>
+              <button class="film__btn film__btn--mute" type="button" data-act="mute" aria-label="Sesi aç">
+                <svg class="ico-mute" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4zM16 9l5 6m0-6-5 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <svg class="ico-sound" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4zM15.5 9.2a4 4 0 0 1 0 5.6M18 6.8a7.4 7.4 0 0 1 0 10.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="film__meta">
+            <div>
+              <p class="film__kicker"><i></i>Film 02 · Ürün</p>
+              <h3>Ürün <span>donanım + uygulama turu</span></h3>
+              <p>Kutunun içi, telefon ve Telegram: üç cihazın tek alarmda nasıl buluştuğunu adım adım gösterir.</p>
+            </div>
+            <span class="film__len">17 sn · 60 fps</span>
+          </div>
         </article>
       </div>
     </div>
@@ -466,6 +549,7 @@
 
 <nav class="dock" aria-label="Hızlı bölüm menüsü">
   <a href="#features">Özellik</a>
+  <a href="#films">Film</a>
   <a href="#inside">İçi</a>
   <a href="#setup">Kurulum</a>
   <a href="./diagram.html">Akış</a>

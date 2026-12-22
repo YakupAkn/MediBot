@@ -84,8 +84,10 @@ function updateScroll() {
   if (progressBar) progressBar.style.width = `${(ratio * 100).toFixed(2)}%`;
 
   sceneApi?.setProgress(t);
-  // Kurulum bölümünde gerçek telefon ekranları var; 3D kutu görünmesin.
-  sceneApi?.setRigVisible(sections[idx]?.id !== "setup");
+  // Kurulum bölümünde gerçek telefon ekranları, filmler bölümünde video var;
+  // bu iki bölümde 3D kutu görünmesin.
+  const sceneId = sections[idx]?.id;
+  sceneApi?.setRigVisible(sceneId !== "setup" && sceneId !== "films");
 }
 
 let ticking = false;
@@ -152,7 +154,7 @@ window.addEventListener("scroll", () => clearHover(), { passive: true });
 /* ---------- Görünüşe göre yükselme ---------- */
 
 const revealTargets = [
-  ...document.querySelectorAll(".section__head, .card, .stat, .chart-card, .step, .setup__note, .setup__demo, .footer__inner > *"),
+  ...document.querySelectorAll(".section__head, .card, .film, .stat, .chart-card, .step, .setup__note, .setup__demo, .footer__inner > *"),
 ];
 
 revealTargets.forEach((el, i) => {
@@ -536,11 +538,11 @@ if (flowLine) {
 /* ---------- Grafikler ---------- */
 
 const LAYER_DATA = [
-  { label: "ESP32 firmware", value: 11, color: "#ffb56b" },
-  { label: "Android uygulama", value: 12, color: "#3ff0c4" },
-  { label: "Web sitesi", value: 12, color: "#c0d46a" },
-  { label: "Geliştirme aracı", value: 6, color: "#5f7480" },
-  { label: "BLE / haberleşme", value: 4, color: "#7b93ff" },
+  { label: "ESP32 firmware", value: 11, color: "#ffbf78" },
+  { label: "Android uygulama", value: 12, color: "#3ff5c8" },
+  { label: "Web sitesi", value: 12, color: "#cfe36f" },
+  { label: "Geliştirme aracı", value: 6, color: "#7d93a8" },
+  { label: "BLE / haberleşme", value: 4, color: "#8b9dff" },
 ];
 
 const TIMELINE = {
@@ -637,11 +639,11 @@ function initCharts() {
   if (line) {
     const ctx = line.getContext("2d");
     const gradOpen = ctx.createLinearGradient(0, 0, 0, 300);
-    gradOpen.addColorStop(0, "rgba(123,147,255,0.28)");
-    gradOpen.addColorStop(1, "rgba(123,147,255,0)");
+    gradOpen.addColorStop(0, "rgba(139,157,255,0.32)");
+    gradOpen.addColorStop(1, "rgba(139,157,255,0)");
     const gradRes = ctx.createLinearGradient(0, 0, 0, 300);
-    gradRes.addColorStop(0, "rgba(63,240,196,0.30)");
-    gradRes.addColorStop(1, "rgba(63,240,196,0)");
+    gradRes.addColorStop(0, "rgba(63,245,200,0.34)");
+    gradRes.addColorStop(1, "rgba(63,245,200,0)");
 
     new Chart(ctx, {
       type: "line",
@@ -651,28 +653,28 @@ function initCharts() {
           {
             label: "Açılan hata (kümülatif)",
             data: TIMELINE.opened,
-            borderColor: "#7b93ff",
+            borderColor: "#8b9dff",
             backgroundColor: gradOpen,
             borderWidth: 2,
             fill: true,
             tension: 0.4,
             pointRadius: 0,
             pointHoverRadius: 5,
-            pointHoverBackgroundColor: "#7b93ff",
+            pointHoverBackgroundColor: "#8b9dff",
             pointHoverBorderColor: "#05080c",
             pointHoverBorderWidth: 2,
           },
           {
             label: "Çözülen hata (kümülatif)",
             data: TIMELINE.resolved,
-            borderColor: "#3ff0c4",
+            borderColor: "#3ff5c8",
             backgroundColor: gradRes,
             borderWidth: 2,
             fill: true,
             tension: 0.4,
             pointRadius: 0,
             pointHoverRadius: 5,
-            pointHoverBackgroundColor: "#3ff0c4",
+            pointHoverBackgroundColor: "#3ff5c8",
             pointHoverBorderColor: "#05080c",
             pointHoverBorderWidth: 2,
           },
@@ -728,6 +730,139 @@ if (chartSection) {
     });
   }, { threshold: 0.18 });
   chartIO.observe(chartSection);
+}
+
+/* ---------- Tanıtım filmleri: özel oynatıcı ---------- */
+
+const films = Array.from(document.querySelectorAll("[data-film]"));
+
+const fmtTime = (s) => {
+  if (!Number.isFinite(s) || s < 0) s = 0;
+  const m = Math.floor(s / 60);
+  const sec = Math.floor(s % 60);
+  return `${m}:${String(sec).padStart(2, "0")}`;
+};
+
+if (films.length) {
+  const players = films.map((card) => {
+    const video = card.querySelector(".film__video");
+    if (!video) return null;
+
+    const track = card.querySelector("[data-track]");
+    const fill = card.querySelector("[data-fill]");
+    const time = card.querySelector("[data-time]");
+    const soundChip = card.querySelector("[data-sound]");
+    const muteBtn = card.querySelector('[data-act="mute"]');
+    const buttons = Array.from(card.querySelectorAll("[data-act]"));
+
+    const player = { card, video, userPaused: false };
+
+    const paint = () => {
+      const d = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 0;
+      const p = d ? Math.min(1, video.currentTime / d) : 0;
+      if (fill) fill.style.width = `${(p * 100).toFixed(2)}%`;
+      if (track) track.setAttribute("aria-valuenow", String(Math.round(p * 100)));
+      if (time) time.textContent = `${fmtTime(video.currentTime)} / ${d ? fmtTime(Math.round(d)) : "--:--"}`;
+    };
+
+    const syncSound = () => {
+      card.classList.toggle("is-sound", !video.muted);
+      if (soundChip) soundChip.textContent = video.muted ? "sessiz" : "ses açık";
+      if (muteBtn) muteBtn.setAttribute("aria-label", video.muted ? "Sesi aç" : "Sesi kapat");
+    };
+
+    const start = () => {
+      const p = video.play();
+      if (p && typeof p.catch === "function") p.catch(() => {});
+    };
+
+    player.play = () => { player.userPaused = false; start(); };
+    player.pause = (byUser = false) => {
+      if (byUser) player.userPaused = true;
+      video.pause();
+    };
+    player.mute = (m) => { video.muted = m; syncSound(); };
+
+    buttons.forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const act = btn.dataset.act;
+        if (act === "toggle") {
+          if (video.paused) player.play(); else player.pause(true);
+        } else if (act === "mute") {
+          const nextMuted = !video.muted;
+          players.forEach((other) => { if (other && other !== player) other.mute(true); });
+          player.mute(nextMuted);
+          if (video.paused && !nextMuted) player.play();
+        }
+      });
+    });
+
+    video.addEventListener("click", () => {
+      if (video.paused) player.play(); else player.pause(true);
+    });
+    video.addEventListener("play", () => { card.classList.add("is-playing"); paint(); });
+    video.addEventListener("pause", () => { card.classList.remove("is-playing"); paint(); });
+    video.addEventListener("timeupdate", paint);
+    video.addEventListener("loadedmetadata", paint);
+    video.addEventListener("durationchange", paint);
+    video.addEventListener("volumechange", syncSound);
+
+    // ilerleme çubuğu: tıkla / sürükle / klavye
+    if (track) {
+      let seeking = false;
+      const seekFromEvent = (e) => {
+        const r = track.getBoundingClientRect();
+        if (!r.width || !Number.isFinite(video.duration) || video.duration <= 0) return;
+        const ratio = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+        video.currentTime = ratio * video.duration;
+        paint();
+      };
+      track.addEventListener("pointerdown", (e) => {
+        seeking = true;
+        try { track.setPointerCapture?.(e.pointerId); } catch { /* sentetik olayda yakalama yok */ }
+        seekFromEvent(e);
+      });
+      track.addEventListener("pointermove", (e) => { if (seeking) seekFromEvent(e); });
+      const endSeek = () => { seeking = false; };
+      track.addEventListener("pointerup", endSeek);
+      track.addEventListener("pointercancel", endSeek);
+      track.addEventListener("keydown", (e) => {
+        if (!Number.isFinite(video.duration)) return;
+        const step = e.shiftKey ? 5 : 1;
+        if (e.key === "ArrowRight" || e.key === "ArrowUp") {
+          video.currentTime = Math.min(video.duration, video.currentTime + step);
+          e.preventDefault();
+        } else if (e.key === "ArrowLeft" || e.key === "ArrowDown") {
+          video.currentTime = Math.max(0, video.currentTime - step);
+          e.preventDefault();
+        } else if (e.key === " " || e.key === "Enter") {
+          if (video.paused) player.play(); else player.pause(true);
+          e.preventDefault();
+        }
+      });
+    }
+
+    syncSound();
+    paint();
+    return player;
+  }).filter(Boolean);
+
+  // görünür olunca sessizce oynat, görünürden çıkınca duraklat
+  if ("IntersectionObserver" in window && !reduceMotion) {
+    const filmIO = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        const player = players.find((p) => p.card === entry.target);
+        if (!player) return;
+        if (entry.isIntersecting && entry.intersectionRatio >= 0.55) {
+          if (!player.userPaused && player.video.paused) player.play();
+        } else if (!entry.isIntersecting) {
+          player.video.pause();
+        }
+      });
+    }, { threshold: [0, 0.55] });
+    players.forEach((p) => filmIO.observe(p.card));
+  }
 }
 
 /* ---------- Küçük dokunuşlar ---------- */
