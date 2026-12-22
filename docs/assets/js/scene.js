@@ -14,16 +14,17 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 
 /* ---------- Sabitler ---------- */
 
-const CASE = { w: 3.4, h: 2.3, d: 1.6, t: 0.055 };
-const LCD = { w: 1.92, h: 0.82 };
+const CASE = { w: 3.4, h: 1.95, d: 1.75, t: 0.14 };
+const LCD = { w: 1.42, h: 0.54 };
 const HINGE_Y = -CASE.h / 2;
 const HINGE_Z = CASE.d / 2;
 
 /* ---------- Palet ---------- */
 
 const COL = {
-  case: 0x1b242a,
-    caseIn: 0x0d1317,
+  case: 0x35bf7f,
+    caseIn: 0x123a29,
+    lid: 0xff6b93,
     trim: 0x2a3941,
     pcb: 0x0e4a2f,
     pcbEdge: 0x0a3522,
@@ -418,12 +419,20 @@ export function createScene(canvas, labelEls = {}) {
   const rig = new THREE.Group();      // dönme
   scene.add(rig);
 
-  const caseMat = metal(COL.case, 0.34, 0.9);
+  const caseMat = new THREE.MeshStandardMaterial({
+    color: COL.case, roughness: 0.72, metalness: 0.05, envMapIntensity: 0.5,
+  });
   const innerMat = new THREE.MeshStandardMaterial({
-    color: 0x1a262c, roughness: 0.88, metalness: 0.2, envMapIntensity: 0.3,
+    color: COL.caseIn, roughness: 0.88, metalness: 0.12, envMapIntensity: 0.3,
   });
   const trimMat = new THREE.MeshStandardMaterial({
     color: COL.trim, roughness: 0.5, metalness: 0.8, envMapIntensity: 0.6,
+  });
+  const lidMat = new THREE.MeshStandardMaterial({
+    color: COL.lid, roughness: 0.62, metalness: 0.04, envMapIntensity: 0.5,
+  });
+  const lidDarkMat = new THREE.MeshStandardMaterial({
+    color: 0xd94c76, roughness: 0.66, metalness: 0.04, envMapIntensity: 0.4,
   });
 
   function panel(w, h, d, x, y, z, mat = caseMat, r = 0.035) {
@@ -437,8 +446,7 @@ export function createScene(canvas, labelEls = {}) {
 
   const { w: W, h: H, d: D, t: T } = CASE;
 
-  /* --- tek parça gövde: arka + yanlar + üst + alt, gerçek et kalınlığıyla --- */
-  // Düz levhalar yerine önü açık tek kabuk: köşeler yuvarlak, duvarlar gerçek.
+  /* --- gövde: gerçek kutu gibi yeşil gövde; üst yüzey ayrı kapak --- */
   function roundedPath(path, x, y, w, h, r) {
     const rr = Math.min(r, w / 2, h / 2);
     path.moveTo(x + rr, y);
@@ -453,120 +461,117 @@ export function createScene(canvas, labelEls = {}) {
     return path;
   }
 
-  const shellShape = roundedPath(new THREE.Shape(), -W / 2, -H / 2, W, H, 0.09);
-  const shellHole = roundedPath(new THREE.Path(), -W / 2 + T, -H / 2 + T, W - 2 * T, H - 2 * T, 0.05);
-  shellShape.holes.push(shellHole);
+  const TOP_Y = H / 2;
+  const SPLIT_X = 0.56;              // yeşil üst yüzey | pembe kapak ayrımı
+  const holeX = -0.60;               // LCD yuvası merkezi (x)
+  const holeW = 1.52, holeD = 0.62;  // LCD yuvası ölçüsü
 
-  const shellDepth = D - T;
-  const shellGeo = new THREE.ExtrudeGeometry(shellShape, {
-    depth: shellDepth, bevelEnabled: true, bevelThickness: 0.012,
-    bevelSize: 0.012, bevelSegments: LOD.bevel, curveSegments: LOD.curve,
+  const body = new THREE.Group();
+  rig.add(body);
+
+  // alt
+  const bottom = new THREE.Mesh(rounded(W, T, D, 0.07, 3), caseMat);
+  bottom.position.set(0, -H / 2 + T / 2, 0);
+  bottom.castShadow = true;
+  bottom.receiveShadow = true;
+  body.add(bottom);
+
+  // ön yüz (sağlam yeşil)
+  const front = new THREE.Mesh(rounded(W, H, T, 0.08, 3), caseMat);
+  front.position.set(0, 0, D / 2 - T / 2);
+  front.castShadow = true;
+  front.receiveShadow = true;
+  body.add(front);
+
+  // arka yüz
+  const back = new THREE.Mesh(rounded(W, H, T, 0.08, 3), caseMat);
+  back.position.set(0, 0, -D / 2 + T / 2);
+  back.castShadow = true;
+  back.receiveShadow = true;
+  body.add(back);
+
+  // yan yüzler
+  [-1, 1].forEach((s) => {
+    const side = new THREE.Mesh(rounded(T, H, D - 0.02, 0.07, 3), caseMat);
+    side.position.set(s * (W / 2 - T / 2), 0, 0);
+    side.castShadow = true;
+    side.receiveShadow = true;
+    body.add(side);
   });
-  shellGeo.translate(0, 0, -D / 2);
-  const shell = new THREE.Mesh(shellGeo, caseMat);
-  shell.castShadow = true;
-  shell.receiveShadow = true;
-  rig.add(shell);
 
-  // arka iç astar (koyu mat) — kabuğun içine oturur
-  const backLiner = new THREE.Mesh(rounded(W - 2 * T - 0.02, H - 2 * T - 0.02, 0.012, 0.02, 2), innerMat);
-  backLiner.position.set(0, 0, -D / 2 + T + 0.008);
+  // iç astar (koyu)
+  const floorLiner = new THREE.Mesh(
+    rounded(W - 2 * T - 0.03, 0.018, D - 2 * T - 0.03, 0.008, 2),
+    new THREE.MeshStandardMaterial({ color: 0x0b1114, roughness: 0.95, metalness: 0.04 })
+  );
+  floorLiner.position.set(0, -H / 2 + T + 0.009, 0);
+  floorLiner.receiveShadow = true;
+  rig.add(floorLiner);
+  const backLiner = new THREE.Mesh(rounded(W - 2 * T - 0.02, H - T - 0.02, 0.012, 0.02, 2), innerMat);
+  backLiner.position.set(0, T / 2, -D / 2 + T + 0.008);
   backLiner.receiveShadow = true;
   rig.add(backLiner);
 
-  // dış köşe şeritleri (ince alüminyum profil) — kabuğun dış yüzüne oturur
-  const edgeMat = new THREE.MeshStandardMaterial({
-    color: 0x2b3a41, roughness: 0.34, metalness: 0.92, envMapIntensity: 0.8,
-  });
-  [[-W / 2, -D / 2], [W / 2, -D / 2], [-W / 2, D / 2], [W / 2, D / 2]].forEach(([x, z]) => {
-    const edge = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, H + 0.01, 12), edgeMat);
-    edge.position.set(x, 0, z);
-    edge.castShadow = true;
-    rig.add(edge);
-  });
+  // ön yüzde küçük marka
+  const brandTex = makeBrandTexture();
+  const brand = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.94, 0.24),
+    new THREE.MeshBasicMaterial({ map: brandTex, transparent: true, opacity: 0.6, depthWrite: false })
+  );
+  brand.position.set(0, -0.62, D / 2 + 0.004);
+  body.add(brand);
 
+  /* ---------- Üst kapak (yeşil yüzey + LCD yuvası + pembe kapak) ---------- */
 
-  // ön açıklık çerçevesi
-  const frameT = 0.05;
-  const fw = W - 2 * T;
-  const fh = H - 2 * T;
-  const frameMat = new THREE.MeshStandardMaterial({
-    color: 0x0b1013, roughness: 0.6, metalness: 0.7,
-  });
-  [[fw, frameT, 0, fh / 2 - frameT / 2], [fw, frameT, 0, -fh / 2 + frameT / 2]].forEach(([a, b, x, y]) => {
-    const m = new THREE.Mesh(rounded(a, b, 0.05, 0.012, 2), frameMat);
-    m.position.set(x, y, D / 2 - 0.05);
-    m.castShadow = true;
-    rig.add(m);
-  });
-  [[frameT, fh, -fw / 2 + frameT / 2, 0], [frameT, fh, fw / 2 - frameT / 2, 0]].forEach(([a, b, x, y]) => {
-    const m = new THREE.Mesh(rounded(a, b, 0.05, 0.012, 2), frameMat);
-    m.position.set(x, y, D / 2 - 0.05);
-    m.castShadow = true;
-    rig.add(m);
-  });
-
-  // çerçeve köşe vidaları
-  const cornerScrewMat = metal(0xa9b6bc, 0.28, 1);
-  [[-fw / 2 + 0.075, fh / 2 - 0.075], [fw / 2 - 0.075, fh / 2 - 0.075],
-   [-fw / 2 + 0.075, -fh / 2 + 0.075], [fw / 2 - 0.075, -fh / 2 + 0.075]].forEach(([x, y]) => {
-    const sc = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.016, 14), cornerScrewMat);
-    sc.rotation.x = Math.PI / 2;
-    sc.position.set(x, y, D / 2 - 0.02);
-    rig.add(sc);
-    const slot = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.006, 0.004), new THREE.MeshBasicMaterial({ color: 0x0a1013 }));
-    slot.position.set(x, y, D / 2 - 0.01);
-    rig.add(slot);
-  });
-
-  // ayaklar
-  const legMat = new THREE.MeshStandardMaterial({ color: 0x07090b, roughness: 0.9, metalness: 0.1 });
-  [[-W / 2 + 0.3, -D / 2 + 0.3], [W / 2 - 0.3, -D / 2 + 0.3], [-W / 2 + 0.3, D / 2 - 0.3], [W / 2 - 0.3, D / 2 - 0.3]]
-    .forEach(([x, z]) => {
-      const m = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.075, 0.12, 16), legMat);
-      m.position.set(x, -H / 2 - 0.06, z);
-      m.castShadow = true;
-      rig.add(m);
-    });
-
-  /* ---------- Kapak (LCD'li ön yüz) ---------- */
-
-  const door = new THREE.Group();
-  door.position.set(0, HINGE_Y, HINGE_Z - T / 2);
+  const door = new THREE.Group();      // menteşe arka üst kenarda
+  door.position.set(0, TOP_Y, -D / 2);
   rig.add(door);
 
-  const doorPanel = new THREE.Mesh(rounded(W - 0.02, H - 0.02, T, 0.045, 3), caseMat);
-  doorPanel.position.set(0, H / 2 - 0.01, 0);
-  doorPanel.castShadow = true;
-  doorPanel.receiveShadow = true;
-  door.add(doorPanel);
+  // yeşil üst yüzey: LCD için gerçek dikdörtgen boşluklu levha
+  const plateShape = roundedPath(
+    new THREE.Shape(),
+    -W / 2 + 0.03, -D + 0.03,
+    (SPLIT_X + W / 2) - 0.03, D - 0.06,
+    0.07
+  );
+  const holeLocalZ = D / 2;
+  const holePath = roundedPath(
+    new THREE.Path(),
+    holeX - holeW / 2, -holeLocalZ - holeD / 2,
+    holeW, holeD, 0.055
+  );
+  plateShape.holes.push(holePath);
 
-  // iç yüz (kapak arkası)
-  const doorInner = new THREE.Mesh(rounded(W - 0.1, H - 0.1, 0.012, 0.02, 3), innerMat);
-  doorInner.position.set(0, H / 2 - 0.01, -T / 2 - 0.006);
-  doorInner.castShadow = true;
-  door.add(doorInner);
-
-  // LCD penceresi çerçevesi
-  const bezelMat = new THREE.MeshStandardMaterial({
-    color: 0x0a0e11, roughness: 0.35, metalness: 0.7,
+  const plateGeo = new THREE.ExtrudeGeometry(plateShape, {
+    depth: 0.10, bevelEnabled: true, bevelThickness: 0.012,
+    bevelSize: 0.012, bevelSegments: LOD.bevel, curveSegments: LOD.curve,
   });
-  const bzOuterW = LCD.w + 0.18, bzOuterH = LCD.h + 0.18, bzBar = 0.09;
-  const bezelY = 0.2;
+  const plate = new THREE.Mesh(plateGeo, caseMat);
+  plate.rotation.x = -Math.PI / 2;
+  plate.position.y = -0.085;
+  plate.castShadow = true;
+  plate.receiveShadow = true;
+  door.add(plate);
+
+  // LCD yuvasının iç çerçevesi (siyah, hafif gömülü)
+  const bezelMat = new THREE.MeshStandardMaterial({
+    color: 0x0a0e10, roughness: 0.42, metalness: 0.35,
+  });
+  const bzBar = 0.05, bzY = -0.008;
   const bz = [
-    [bzOuterW, bzBar, 0, bzOuterH / 2 - bzBar / 2],
-    [bzOuterW, bzBar, 0, -bzOuterH / 2 + bzBar / 2],
-    [bzBar, bzOuterH - 2 * bzBar, -bzOuterW / 2 + bzBar / 2, 0],
-    [bzBar, bzOuterH - 2 * bzBar, bzOuterW / 2 - bzBar / 2, 0],
+    [holeW, bzBar, holeX, holeLocalZ + holeD / 2 - bzBar / 2],
+    [holeW, bzBar, holeX, holeLocalZ - holeD / 2 + bzBar / 2],
+    [bzBar, holeD - 2 * bzBar, holeX - holeW / 2 + bzBar / 2, holeLocalZ],
+    [bzBar, holeD - 2 * bzBar, holeX + holeW / 2 - bzBar / 2, holeLocalZ],
   ];
-  bz.forEach(([a, b, x, y]) => {
-    const m = new THREE.Mesh(rounded(a, b, 0.04, 0.014, 2), bezelMat);
-    m.position.set(x, H / 2 + bezelY + y, T / 2 + 0.004);
+  bz.forEach(([a, b, x, z]) => {
+    const m = new THREE.Mesh(rounded(a, 0.03, b, 0.008, 1), bezelMat);
+    m.position.set(x, bzY, z);
     m.castShadow = true;
     door.add(m);
   });
 
-  // LCD cam
+  // LCD cam — yuvanın içinde, yukarı bakar
   const lcdTex = makeLcdTexture();
   const lcdMat = new THREE.MeshStandardMaterial({
     color: 0x0b1a17,
@@ -578,67 +583,45 @@ export function createScene(canvas, labelEls = {}) {
     envMapIntensity: 0.5,
   });
   const lcd = new THREE.Mesh(new THREE.PlaneGeometry(LCD.w, LCD.h), lcdMat);
-  lcd.position.set(0, H / 2 + bezelY, T / 2 + 0.002);
+  lcd.rotation.x = -Math.PI / 2;
+  lcd.position.set(holeX, -0.024, holeLocalZ);
   door.add(lcd);
-
-  // kapak arkasındaki LCD modülü
-  const lcdBackMat = new THREE.MeshStandardMaterial({ color: 0x0b3a26, roughness: 0.7, metalness: 0.2 });
-  const lcdBack = new THREE.Mesh(rounded(LCD.w + 0.24, LCD.h + 0.24, 0.05, 0.02, 2), lcdBackMat);
-  lcdBack.position.set(0, H / 2 + bezelY, -T / 2 - 0.035);
-  lcdBack.castShadow = true;
+  // LCD arkasındaki koyu gövde (boşluk içine derinlik)
+  const lcdBackMat = new THREE.MeshStandardMaterial({ color: 0x0a1512, roughness: 0.85, metalness: 0.1 });
+  const lcdBack = new THREE.Mesh(new THREE.BoxGeometry(holeW - 0.02, 0.08, holeD - 0.02), lcdBackMat);
+  lcdBack.position.set(holeX, -0.085, holeLocalZ);
   door.add(lcdBack);
 
-  const backpack = new THREE.Mesh(rounded(0.34, 0.26, 0.04, 0.015, 2), new THREE.MeshStandardMaterial({
-    color: 0x0b1216, roughness: 0.55, metalness: 0.5,
-  }));
-  backpack.position.set(0.52, H / 2 + bezelY + 0.05, -T / 2 - 0.08);
-  door.add(backpack);
+  // pembe kapak (üst yüzeyin sağ ~1/3'ü)
+  const lidW = W / 2 - SPLIT_X;
+  const lidX = SPLIT_X + lidW / 2;
+  const lid = new THREE.Mesh(rounded(lidW, 0.15, D - 0.015, 0.045, 3), lidMat);
+  lid.position.set(lidX, 0.0, holeLocalZ);
+  lid.castShadow = true;
+  lid.receiveShadow = true;
+  door.add(lid);
 
-  const pcf = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.1, 0.03), new THREE.MeshStandardMaterial({
-    color: 0x0a0d10, roughness: 0.6, metalness: 0.2,
-  }));
-  pcf.position.set(0.52, H / 2 + bezelY + 0.05, -T / 2 - 0.105);
-  pcf.castShadow = true;
-  door.add(pcf);
+  // pembe kapağın alt gölge/kenar çizgisi
+  const lidSeam = new THREE.Mesh(rounded(lidW + 0.005, 0.05, D - 0.008, 0.03, 2), lidDarkMat);
+  lidSeam.position.set(lidX, -0.055, holeLocalZ);
+  door.add(lidSeam);
 
-  // marka plakası
-  const brandTex = makeBrandTexture();
-  const brand = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.28, 0.32),
-    new THREE.MeshBasicMaterial({ map: brandTex, transparent: true, opacity: 0.95, depthWrite: false })
-  );
-  brand.position.set(0, H / 2 - 0.62, T / 2 + 0.003);
-  door.add(brand);
+  // pembe kapaktaki tutamak (çıkıntı)
+  const tab = new THREE.Mesh(rounded(0.34, 0.09, 0.16, 0.022, 2), lidMat);
+  tab.position.set(lidX, 0.115, holeLocalZ);
+  tab.castShadow = true;
+  door.add(tab);
+  const tabBase = new THREE.Mesh(rounded(0.38, 0.03, 0.20, 0.012, 2), lidDarkMat);
+  tabBase.position.set(lidX, 0.076, holeLocalZ);
+  door.add(tabBase);
 
-  // alt LED şeridi (durum)
+  // alt LED şeridi (durum) — ön yüzün altında ince
   const stripMat = new THREE.MeshStandardMaterial({
     color: 0x0c1a18, emissive: COL.teal, emissiveIntensity: 1.6, roughness: 0.4,
   });
   const strip = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.026, 0.012), stripMat);
-  strip.position.set(0, H / 2 - 0.86, T / 2 + 0.006);
-  door.add(strip);
-
-  // köşe vidaları
-  const screwMat = metal(0x9aa7ad, 0.3, 1);
-  [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sy]) => {
-    const head = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.018, 18), screwMat);
-    head.rotation.x = Math.PI / 2;
-    head.position.set(sx * (W / 2 - 0.13), H / 2 + sy * (H / 2 - 0.13), T / 2 + 0.005);
-    head.castShadow = true;
-    door.add(head);
-    const slot = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.008, 0.01), new THREE.MeshStandardMaterial({ color: 0x05080a }));
-    slot.position.copy(head.position).z += 0.012;
-    door.add(slot);
-  });
-
-  // üst kapak gravürü
-  const topBrand = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.5, 0.4),
-    new THREE.MeshBasicMaterial({ map: brandTex, transparent: true, opacity: 0.5, depthWrite: false })
-  );
-  topBrand.rotation.x = -Math.PI / 2;
-  topBrand.position.set(0, H / 2 + 0.002, -0.05);
-  rig.add(topBrand);
+  strip.position.set(0, -H / 2 + 0.25, D / 2 + 0.006);
+  body.add(strip);
 
   /* ---------- İç donanım ---------- */
 
@@ -1139,8 +1122,8 @@ export function createScene(canvas, labelEls = {}) {
     ldr: new THREE.Object3D(),
   };
   anchors.esp32.position.set(-0.86, deckY + 0.3, pcbZ + 0.06);
-  // LCD etiketi kapağa bağlı — cutaway'de kapak kaybolduğu için menteşe üstünde sabit.
-  anchors.lcd.position.set(0.02, H / 2 - 0.10, D / 2 + 0.02);
+  // LCD etiketi üst yüzeydeki yuvanın üzerinde.
+  anchors.lcd.position.set(-0.60, H / 2 + 0.10, 0);
   anchors.buzzer.position.set(1.02, deckY + 0.32, pcbZ + 0.02);
   anchors.leds.position.set(-0.09, deckY + 0.2, pcbZ + 0.3);
   anchors.ldr.position.set(-1.3, deckY + 0.18, pcbZ - 0.2);
@@ -1182,32 +1165,32 @@ export function createScene(canvas, labelEls = {}) {
   const KEYS = [
     // yaw: kamera yatay açısı · pitch: yükseklik · dist: uzaklık
     // cx/cy: kutunun ekrandaki yeri (NDC) · rot: kutunun kendi dönüşü
-    { // 0 · hero — metin solda, kutu sağda
-      yaw: 0.54, pitch: 0.10, dist: 9.0, cx: 0.40, cy: 0.02, lift: 0,
-      rotY: -0.30, door: 0, phone: 0, glow: 0.42, mdist: 1.26, mcy: 0.40, show: 1,
+    { // 0 · hero — metin solda, kutu sağda (üst yuva + pembe kapak görünür)
+      yaw: 0.54, pitch: 0.46, dist: 8.4, cx: 0.40, cy: 0.05, lift: 0,
+      rotY: -0.32, door: 0, phone: 0, glow: 0.42, mdist: 1.26, mcy: 0.40, show: 1,
     },
     { // 1 · features — kartlar altta, kutu sağ üstte ve sönük
-      yaw: 0.78, pitch: 0.24, dist: 18.5, cx: 0.58, cy: 0.24, lift: 0.02,
+      yaw: 0.78, pitch: 0.50, dist: 18.5, cx: 0.58, cy: 0.24, lift: 0.02,
       rotY: -0.52, door: 0.02, phone: 0, glow: 0.42, mdist: 0.76, mcy: 0.52, show: 1,
     },
     { // 2 · films — filmler önde; kutu sağ üstte sönük (bölümde tamamen gizlenir)
-      yaw: 0.74, pitch: 0.22, dist: 17.5, cx: 0.60, cy: 0.26, lift: 0.02,
+      yaw: 0.74, pitch: 0.46, dist: 17.5, cx: 0.60, cy: 0.26, lift: 0.02,
       rotY: -0.46, door: 0.02, phone: 0, glow: 0.40, mdist: 0.8, mcy: 0.5, show: 0,
     },
-    { // 3 · inside — cutaway: kapak yok, iç donanım tam kadrajda
-      yaw: 0.30, pitch: 0.52, dist: 7.6, cx: -0.33, cy: 0.03, lift: 0,
+    { // 3 · inside — cutaway: üst kapak yok, iç donanım tam kadrajda
+      yaw: 0.30, pitch: 1.02, dist: 9.2, cx: -0.34, cy: 0.02, lift: 0,
       rotY: 0.16, door: 1, cut: 1, phone: 0, glow: 0.42, mdist: 1.32, mcy: 0.56, show: 1,
     },
     { // 4 · setup — gerçek uygulama ekranı sağda; 3D sahne sadece ambiyans
-      yaw: 0.44, pitch: 0.10, dist: 10.4, cx: 0.10, cy: 0.0, lift: 0,
+      yaw: 0.44, pitch: 0.38, dist: 10.4, cx: 0.10, cy: 0.0, lift: 0,
       rotY: -0.26, door: 0.04, phone: 0, glow: 0.36, mdist: 1.36, mcy: 0.52, show: 0,
     },
     { // 5 · indir — indirme bölümü, kutu sol altta sönük
-      yaw: 0.82, pitch: 0.14, dist: 12.5, cx: -0.56, cy: -0.22, lift: 0.08,
+      yaw: 0.82, pitch: 0.42, dist: 12.5, cx: -0.56, cy: -0.22, lift: 0.08,
       rotY: -0.92, door: 0.0, phone: 0, glow: 0.12, mdist: 1.4, mcy: 0.6, show: 0,
     },
     { // 6 · errors / footer
-      yaw: 0.50, pitch: 0.11, dist: 17.5, cx: 0.72, cy: 0.56, lift: 0.0,
+      yaw: 0.50, pitch: 0.40, dist: 17.5, cx: 0.72, cy: 0.56, lift: 0.0,
       rotY: -0.24, door: 0.0, phone: 0, glow: 0.34, mdist: 1.7, mcy: 0.62, show: 1,
     },
   ];
@@ -1359,7 +1342,7 @@ export function createScene(canvas, labelEls = {}) {
 
   // Etiketler ekranda üst üste binmesin diye sabit ofsetler (px)
   const LABEL_OFFSET = {
-    lcd:    { x: -10, y: -96 },
+    lcd:    { x: 0, y: -92 },
     buzzer: { x: 168, y: 8 },
     leds:   { x: 26, y: 130 },
     esp32:  { x: -120, y: 96 },
@@ -1578,7 +1561,7 @@ export function createScene(canvas, labelEls = {}) {
 
     // kapak
     doorAngle += (doorTarget * 1.86 - doorAngle) * (1 - Math.exp(-dt * 5.2));
-    door.rotation.x = doorAngle;
+    door.rotation.x = -doorAngle;   // üst kapak arka menteşeden yukarı açılır
 
     // cutaway: kapak malzemeleri yumuşakça silinir (iç donanım açığa çıkar)
     doorFade += (cutTarget - doorFade) * (1 - Math.exp(-dt * 4.2));
