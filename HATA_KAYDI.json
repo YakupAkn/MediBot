@@ -4,7 +4,7 @@
   "cihaz_mac": "8c:94:df:91:5d:70",
   "telefon": "Xiaomi 23053RN02A (fire_global) - Android",
   "uygulama_paketi": "com.yakupakn.medibot",
-  "firmware_son_surum": "2.1.21",
+  "firmware_son_surum": "2.1.22",
   "kayit_tarihi": "2026-12-12",
   "hata_kayitlari": [
     {
@@ -455,6 +455,26 @@
       "kok_neden": "IntersectionObserver tum #setup bolumunu threshold 0.25 ile izliyordu. Bolum viewport'tan cok uzun oldugu icin oran hic %25'e ulasmiyor, 'is-live' sinifi eklenmiyor ve telefon rotateX(66deg) yatik konumda kaliyordu.",
       "cozum": "Gozlemlenen eleman #setupDemo yapildi, esik [0, .12, .18, .4, .7] olarak ayarlandi. Demo en az %18 gorunur oldugunda telefon dik konuma kalkiyor, golgesi kuculuyor; bolumden cikinca tekrar iniyor.",
       "dosya": "docs/assets/js/main.js, docs/assets/css/style.css",
+      "durum": "cozuldu"
+    },
+    {
+      "id": 46,
+      "baslik": "BLE kurulum modu aciliyor ama telefon cihazi goremiyor (WiFi BLE reklamini kesiyor)",
+      "katman": "ESP32 firmware",
+      "belirti": "Seri logda BLE PROVISIONING MODU ACIK yazmasina ragmen telefondan PROV_ cihazi bulunamiyor.",
+      "kok_neden": "startProvisioningMode icinde WiFi.mode(WIFI_OFF) cagriliyor; network_prov_mgr Wi-Fi STA moduna gecemiyor ve BLE reklami hic baslamiyor.",
+      "cozum": "WIFI_OFF kaldirildi; initProvision sonrasi STA bos birakiliyor, otomatik baglanma ve kayitli ag temizleniyor.",
+      "dosya": "medibot/medibot.ino",
+      "durum": "cozuldu"
+    },
+    {
+      "id": 47,
+      "baslik": "kurulum.py calisinca kart kurulum modundan cikip Wi-Fi agina geri baglaniyor",
+      "katman": "Gelistirme araci",
+      "belirti": "Kurulum modu bannerindan sonra cihaz resetleniyor ve WiFi: OK satiriyla yeniden aciliyor.",
+      "kok_neden": "pyserial port acilirken DTR/RTS true yapar; kartta bu hatlar otomatik reset devresine bagli, port acma/kapama ESP32yi resetliyor.",
+      "cozum": "Seri port DTR=False, RTS=False ile acilip kapatiliyor.",
+      "dosya": "medibot/kurulum.py",
       "durum": "cozuldu"
     }
   ]

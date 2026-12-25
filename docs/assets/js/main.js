@@ -374,44 +374,63 @@ const commitList = document.getElementById("commitList");
 const commitCount = document.getElementById("commitCount");
 
 const COMMITS = [
-  ["db7103b", "android: boot/zaman değişimi alıcısı sistem yayınlarını alabilsin", "13 Ara"],
-  ["607646f", "docs: kurulum + ilaç + telefon alarmı; yeni izinler ve alarm test adımları", "13 Ara"],
-  ["4704073", "android: telefon alarmları (AlarmManager + tam ekran), üçüncü sekme, 14 test", "13 Ara"],
-  ["81e9e7d", "android: wifi tarama zaman aşımı, GATT temizliği, sunucu erişilemez hatası", "13 Ara"],
-  ["a04e22b", "sunucu/firmware: /meds cihaz filtresi, anahtar koruma, dedup, in_buf uzunluğu", "13 Ara"],
-  ["2e32c5b", "android: sanal ağ arayüzlerini keşifte atla", "13 Ara"],
-  ["55cb588", "android: otomatik sunucu keşfi, bağlanma kodu, İlaçlarım yenilendi", "13 Ara"],
-  ["e4ea126", "güncelleme v2: ilaç/stok yönetimi, panel auth, /meds, tekrar ayıklama", "13 Ara"],
-  ["048115c", "site: docs/ klasörü, 30,5 saat / 10.651 satır / 30 commit künyesi", "13 Ara"],
-  ["5bf0cd7", "site: altbilgiye Telegram botu (@MediBot56_bot) ve GitHub (YakupAkn) bağlantıları", "13 Ara"],
-  ["9987de1", "android: Wi-Fi/BLE sinyal çubukları, güçlü sinyal sıralaması, zengin tamamlanma ekranı", "13 Ara"],
-  ["5b616e0", "diagram: yatay mimari, ikonlar, senaryo sayacı; hata #44 ve #45 çözüldü", "13 Ara"],
-  ["c75b1e8", "RAM: ikinci tur sonlandırma sonuçları", "12 Ara"],
-  ["04716d5", "RAM tarama raporu; hata #44, #45 kaydı", "12 Ara"],
-  ["e2c9c16", "android: proje medimob/ klasörüne taşındı, kurulum uygulaması main'e birleşti", "12 Ara"],
-  ["7a43578", "site: sistem akışı şeması (diagram.html) + menüden bağlantı", "12 Ara"],
-  ["359f137", "site: seçim fare bırakınca kapanıyor; haplarda yer çekimi; hata #43", "12 Ara"],
-  ["dc1aed4", "panel: canlı akış, komutlar, Telegram durumu, dinamik sunucu adresi", "12 Ara"],
-  ["b0c053f", "site: /health + CORS, canlı doğrulama şeridi, mobil düzeltmeler", "12 Ara"],
-  ["be1b7a3", "site: tek parça dış kabuk, iç mekan detayları, mobil LOD", "12 Ara"],
-  ["ee7a9bc", "site: canlı telefon akışı, GitHub commit penceresi, cam efektleri", "12 Ara"],
-  ["5160711", "site: gerçek uygulama ekranları, hata kayıtları, üretim künyesi", "12 Ara"],
-  ["5c4ac5d", "site: etiketler yalnızca hover/focus ile, kadraj rötuşları", "12 Ara"],
-  ["6dba8a5", "site: bölüm kadrajları ve ışık dengesi", "12 Ara"],
-  ["38cfb20", "sunucu adresi güncel LAN IP'ye alındı", "12 Ara"],
-  ["6bef7b4", "site: 3D tanıtım sitesi (Three.js sahne, scroll koreografisi)", "12 Ara"],
-  ["f72a1c0", "doküman: hata kaydı ve ikon", "11 Ara"],
-  ["50ba234", "app: yanlış şifre tespiti, Bluetooth kapalı ekranı, Wi-Fi taraması", "11 Ara"],
-  ["dcb2a77", "firmware: PoP doğrulaması ve yanlış şifre sonrası kurulum modu", "11 Ara"],
-  ["56a223c", "firmware: BLE provisioning, PoP desteği, alarm önceliği", "11 Ara"],
+  ["3eed7ec", "site: 3d kutu yuksekligi yariya indi, ilac bolmesi tutamacli kapak altina alindi", "22 Ara"],
+  ["1efbaf0", "site: 3d medibot kutusu yesil govde, pembe kapak ve ust lcd yuvasi", "22 Ara"],
+  ["e56349d", "site: tanitim filmleri bolumu, ozel video oynatici ve canli renk paleti", "22 Ara"],
+  ["9014053", "android: uygulama hakkinda bolumu ve uygulama ici guncelleme (indir + kur)", "16 Ara"],
+  ["af496e6", "android: surum 1.3.46", "16 Ara"],
+  ["310958b", "android: cihaz ekraninda MediBot kutusu icin yenilenmis render", "16 Ara"],
+  ["56dc495", "android: tema cemberi tiklanan butondan basliyor, ust bosluk giderildi", "16 Ara"],
+  ["f07389c", "android: surum 1.3.45", "16 Ara"],
+  ["d240c01", "android: kurulum akisinda kaydirmali geri, iptal onayi ve tamamlanmada ana ekrana donus", "15 Ara"],
+  ["abf9b62", "android: sekme gecmisi, kaydirmali geri animasyonu ve snackbar cikis uyarisi", "15 Ara"],
+  ["f6b9b22", "android: yasli modu - buyuk yazi, yuksek kontrast ve parlak ekran", "15 Ara"],
+  ["55c35c7", "android: tema degisiminde merkezden disa acilan cember animasyonu", "15 Ara"],
+  ["2175d41", "android: ayarlar sekmesi, tema tercihi ve geri tusu temeli", "15 Ara"],
+  ["3b3dcd0", "site: APK 1.3.44 indirme bolumu + QR", "14 Ara"],
+  ["f1e49ae", "video: Akis olay gunlugu, Urun cevrimdisi paneli ve 0,4 sn rayi", "14 Ara"],
+  ["ee4b4c9", "video: yatay Akis ve Urun filmlerini yenile", "14 Ara"],
+  ["e3cbec7", "arac: seri porttan ESP32 logu okuyan yardimci (BAGLAN KODU kontrolu)", "14 Ara"],
+  ["627c9ed", "site+video: yerel fontlar, tasma duzeltmeleri, sayfa aciklamalari ve 5 Remotion tanitim filmi", "14 Ara"],
+  ["4622dfa", "android+server: cihaz karti, eslesmisken gizlenen kod, /taken ile telefon-kutu alarm senkronu", "14 Ara"],
+  ["db7103b", "android: boot/zaman degisimi alicisi sistem yayinlarini alabilsin (exported)", "13 Ara"],
+  ["607646f", "docs: uygulama artik kurulum + ilac + telefon alarmi; yeni izinler ve alarm test adimlari", "13 Ara"],
+  ["4704073", "android: telefon alarmlari (AlarmManager + tam ekran bildirim), ucuncu sekme, ilactan alarm kurma, izin kartlari ve 14 birim testi", "13 Ara"],
+  ["81e9e7d", "android: wifi tarama zaman asimi + hata gosterimi, GATT temizligi, dogru sifreli ag tespiti, sunucu erisilemez hatasi, panel anahtari, kesif kilidi/port, izin yonlendirmesi", "13 Ara"],
+  ["a04e22b", "sunucu/firmware: /meds cihaz filtresi, tekrar kayitta anahtar koruma, dedup yaniti, mask ve stok metni; in_buf uzunlukla okunuyor, wifi restore sirasi duzeltildi", "13 Ara"],
+  ["2e32c5b", "android: sanal ag arayuzlerini kesifte atla", "13 Ara"],
+  ["55cb588", "android: sunucu adresi sorulmuyor (otomatik kesif), baglanma kodu uygulamada + seri logda, Ilaclarim sekmesi yenilendi, tamamlanma ekrani kisayollu; firmware: kod 45 sn'de bir seri loga yaziliyor", "13 Ara"],
+  ["e4ea126", "guncelleme v2: ilac/stok yonetimi (ilac.py), panel basic auth + /meds, mesaj tekrarini ayiklama, /alarmekle, Android Ilaclarim ekrani, cleartext izni", "13 Ara"],
+  ["048115c", "site klasoru docs/ olarak yeniden adlandirildi; diagram senaryo oynatimi sayfayi kaydirmiyor; sure 30,5 saat, 10.651 satir, 30 commit", "13 Ara"],
+  ["5bf0cd7", "site: altbilgiye Telegram botu (@MediBot56_bot) ve GitHub (YakupAkn) baglantilari eklendi; diagram altbilgisi guncellendi", "13 Ara"],
+  ["9987de1", "android: Wi-Fi/BLE sinyal cubuklari, guclu sinyal siralamasi, secili kart vurgusu, zengin tamamlanma ekrani; site: hata kayitlari gercek sayilarla (45/41/3/1), satir sayilari ve commit sayisi duzeltildi, mockup sinyal cubuklari", "13 Ara"],
+  ["5b616e0", "diagram: siyah protokol kutusu duzeltildi; yatay mimari semasi, ikonlar, senaryo sayaci, mobil ipucu, dinamik panel linki; hata #44 surum penceresi ve #45 telefon dik konum cozuldu", "13 Ara"],
+  ["c75b1e8", "RAM: ikinci tur sonlandirma sonuclari (java/steam/edge/livecaptions kapandi; Intel SUR yonetici istiyor)", "12 Ara"],
+  ["04716d5", "RAM tarama raporu; hata #44 surum penceresi, #45 telefon dik konum (acik)", "12 Ara"],
+  ["e2c9c16", "android: projeyi medimob/ klasorune tasi; README ve hata kaydi yollari guncel; kurulum-uygulamasi main'e birlesti", "12 Ara"],
+  ["7a43578", "site: sistem akisi semasi (diagram.html) + menuden baglanti", "12 Ara"],
+  ["359f137", "site: secim fare birakinca/kaydirinca kapaniyor; haplarda yer cekimi; hata #43 kaydi; register son_gorulme", "12 Ara"],
+  ["dc1aed4", "panel: canli akis, komutlar, telegram durumu, cihaz eslesme; sunucu adresi dinamik", "12 Ara"],
+  ["b0c053f", "site C (kismi): /health + CORS, canli dogrulama seridi, mobil duzeltmeler; v3 yedegi", "12 Ara"],
+  ["be1b7a3", "site B: tek parca dis kabuk, ics mekan detaylari (etiket, havalandirma, kose profil), yumusak kamera hedefi, ruzgar seritleri, mobil LOD", "12 Ara"],
+  ["ee7a9bc", "site A: canli telefon akisi (PoP yazimi, wifi secimi), github commit penceresi, akan cizgi, cam efektleri, mobil dock, 24,5 saat", "12 Ara"],
+  ["5160711", "site: gercek uygulama ekranlari, 42 hata kaydi, uretim kunyesi; sahne performansi ve jitter duzeltmeleri", "12 Ara"],
+  ["5c4ac5d", "site: etiketler sadece hover/focus ile gorunsun, kablo ve kadraj rutuslari", "12 Ara"],
+  ["6dba8a5", "site: bolum kadrajlari ve isik dengesi iyilestirildi", "12 Ara"],
+  ["38cfb20", "sunucu adresi guncel LAN IP'ye alindi (192.168.1.103)", "12 Ara"],
+  ["6bef7b4", "site: 3D tanitim sitesi (Three.js sahne, scroll koreografisi, hata grafikleri)", "12 Ara"],
+  ["f72a1c0", "dokuman: hata kaydi ve ikon", "11 Ara"],
+  ["50ba234", "app: yanlis sifre tespiti, Bluetooth kapali ekrani, WiFi listesi otomatik tarama, GATT UUID duzeltmesi", "11 Ara"],
+  ["dcb2a77", "firmware: PoP dogrulamasi (SECURITY_1) ve yanlis sifre sonrasi kurulum modu; sunucuya /device_status eklendi", "11 Ara"],
+  ["56a223c", "firmware: BLE provisioning, PoP desteği, custom endpoint ve alarm önceliği eklendi", "11 Ara"],
   ["e62ee8c", "Android boş proje şablonu", "11 Ara"],
   ["2f5f83b", "v2.1.17", "11 Ara"],
-  ["5f66774", "feat: v2.1.17 HTTP sunucu mimarisi ve mesaj kuyruğu", "11 Ara"],
+  ["5f66774", "feat: v2.1.17 HTTP sunucu mimarisi, mesaj kuyruğu ve cihaz eşleştirme eklendi", "11 Ara"],
   ["7bb201a", "sunucu eklendi", "11 Ara"],
   ["39c6099", "feat: secrets.example.h eklendi", "10 Ara"],
-  ["668e821", "feat: unutma hatırlatıcısı, 1.5.38 güncellemesi", "07 Ara"],
+  ["668e821", "feat: ayrıca unuttum, 1.5.38 güncellemesi", "07 Ara"],
   ["178e95d", "feat: yorum satırları güncellendi", "07 Ara"],
-  ["0a4aaf3", "feat: ilk donanım denemeleri", "07 Ara"],
+  ["0a4aaf3", "feat", "07 Ara"],
   ["c635298", "first commit", "04 Ara"],
 ];
 
@@ -538,17 +557,17 @@ if (flowLine) {
 /* ---------- Grafikler ---------- */
 
 const LAYER_DATA = [
-  { label: "ESP32 firmware", value: 11, color: "#ffbf78" },
+  { label: "ESP32 firmware", value: 13, color: "#ffbf78" },
   { label: "Android uygulama", value: 12, color: "#3ff5c8" },
   { label: "Web sitesi", value: 12, color: "#cfe36f" },
-  { label: "Geliştirme aracı", value: 6, color: "#7d93a8" },
-  { label: "BLE / haberleşme", value: 4, color: "#8b9dff" },
+  { label: "Geliştirme aracı", value: 7, color: "#7d93a8" },
+  { label: "BLE / haberleşme", value: 3, color: "#8b9dff" },
 ];
 
 const TIMELINE = {
-  labels: ["04.12", "06.12", "08.12", "10.12", "13.12"],
-  opened: [2, 9, 21, 33, 45],
-  resolved: [0, 4, 15, 29, 41],
+  labels: ["04.12", "07.12", "11.12", "13.12", "22.12", "25.12"],
+  opened: [2, 9, 21, 33, 45, 47],
+  resolved: [0, 4, 15, 29, 41, 43],
 };
 
 function initCharts() {
@@ -624,7 +643,7 @@ function initCharts() {
           ctx.textBaseline = "middle";
           ctx.fillStyle = "#eaf3f6";
           ctx.font = "600 34px Sora, sans-serif";
-          ctx.fillText("45", cx, cy - 10);
+          ctx.fillText("47", cx, cy - 10);
           ctx.fillStyle = "#5f7480";
           ctx.font = "500 10px 'IBM Plex Mono', monospace";
           ctx.fillText("KAYIT", cx, cy + 16);
@@ -693,11 +712,11 @@ function initCharts() {
           },
           y: {
             min: 0,
-            max: 45,
+            max: 47,
             grid: { color: "rgba(140,210,200,0.06)", drawTicks: false },
             border: { display: false },
             ticks: {
-              stepSize: 15, color: "#5f7480",
+              stepSize: 10, color: "#5f7480",
               font: { family: "IBM Plex Mono", size: 10.5 }, padding: 8,
             },
           },

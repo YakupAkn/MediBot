@@ -250,13 +250,15 @@ function makePhoneTexture() {
 /* ---------- Motor ---------- */
 
 export function createScene(canvas, labelEls = {}) {
+  const isMobile = window.innerWidth < 900 || (navigator.deviceMemory && navigator.deviceMemory < 4);
   let renderer;
   try {
     renderer = new THREE.WebGLRenderer({
       canvas,
-      antialias: true,
+      antialias: !isMobile,
       alpha: true,
       powerPreference: "high-performance",
+      failIfMajorPerformanceCaveat: false,
     });
   } catch (e) {
     canvas.style.display = "none";
@@ -264,7 +266,7 @@ export function createScene(canvas, labelEls = {}) {
   }
 
   const isNarrow = () => window.innerWidth < 900;
-  const smallDevice = isNarrow() || (navigator.deviceMemory && navigator.deviceMemory < 4);
+  const smallDevice = isMobile || isNarrow() || (navigator.deviceMemory && navigator.deviceMemory < 4);
 
   // Mobil LOD: gölge/bloom kalite bütçesinde; burada geometri çözünürlüğü düşer.
   const LOD = { curve: smallDevice ? 6 : 10, bevel: smallDevice ? 1 : 2 };
@@ -285,7 +287,7 @@ export function createScene(canvas, labelEls = {}) {
   // 2x DPR + soft gölge + tam çözünürlük bloom birlikte dizüstü GPU'sunda bile
   // kare düşürüyordu; bu yüzden ölçülü başlayıp gerektiğinde aşağı iniyoruz.
   const quality = {
-    dpr: Math.min(window.devicePixelRatio || 1, gpuTier === "low" ? 1 : gpuTier === "mid" ? 1.25 : 1.5),
+    dpr: smallDevice ? Math.min(window.devicePixelRatio || 1, 1) : Math.min(window.devicePixelRatio || 1, gpuTier === "low" ? 1 : gpuTier === "mid" ? 1.25 : 1.5),
     shadows: gpuTier !== "low" && !smallDevice,
     bloom: gpuTier === "high" && !smallDevice,
     shadowSize: gpuTier === "mid" ? 512 : 1024,
@@ -1493,11 +1495,17 @@ export function createScene(canvas, labelEls = {}) {
   const onFrameCbs = [];
   function onFrame(cb) { onFrameCbs.push(cb); }
 
-  function frame() {
+  let lastDraw = 0;
+  function frame(now) {
     if (!running) return;
     requestAnimationFrame(frame);
 
+    // Mobilde 60 fps yerine ~30 fps ciz: pil ve GPU yukunu yariya indirir.
     const rawDt = clock.getDelta();
+    if (smallDevice && now !== undefined) {
+      if (now - lastDraw < 30) return;
+      lastDraw = now;
+    }
     const dt = Math.min(0.05, rawDt);
     evaluateQuality(rawDt);
     tSmooth += (t - tSmooth) * (1 - Math.exp(-dt * 7.5));

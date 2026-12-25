@@ -347,7 +347,23 @@ private fun MedCard(m: MedItem, onAlarm: () -> Unit) {
                 StatCell(label = "Bitiş", value = m.bitis, modifier = Modifier.weight(1.2f))
             }
 
-            if (m.az) {
+            if (m.stok <= 0) {
+                Spacer(Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Default.Warning,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = scheme.error
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = "Stok bitti — eczaneden temin et",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = scheme.error
+                    )
+                }
+            } else if (m.az) {
                 Spacer(Modifier.height(10.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(

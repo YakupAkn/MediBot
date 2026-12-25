@@ -104,6 +104,7 @@ Kart seçimi `medibot.ino` başında yapılır (`BOARD_ESP32_DEVKIT` veya `BOARD
 | İşlev | Sabit | GPIO | Bağlantı |
 |---|---|---|---|
 | LDR (kapak sensörü) | `PIN_LDR` | 34 | 3V3 → LDR → GPIO34 → 10kΩ → GND |
+| Pil ölçümü (1S LiPo) | `PIN_BAT` | 35 | BAT+ → 100kΩ → GPIO35 → 100kΩ → GND |
 | Mavi LED (durum) | `PIN_BLUE` | 25 | GPIO25 → 330Ω → LED → GND |
 | Kırmızı LED (alarm) | `PIN_RED` | 26 | GPIO26 → 330Ω → LED → GND |
 | Aktif buzzer | `PIN_BUZ` | 27 | + GPIO27, − GND |
@@ -115,6 +116,7 @@ Kart seçimi `medibot.ino` başında yapılır (`BOARD_ESP32_DEVKIT` veya `BOARD
 | İşlev | Sabit | Kart etiketi | GPIO | Bağlantı |
 |---|---|---|---|---|
 | LDR | `PIN_LDR` | A0 | 4 | 3V3 → LDR → A0 → 10kΩ → GND |
+| Pil ölçümü (1S LiPo) | `PIN_BAT` | A1 | 5 | BAT+ → 100kΩ → A1 → 100kΩ → GND |
 | Mavi LED | `PIN_BLUE` | D0 | 1 | D0 → 330Ω → LED → GND |
 | Kırmızı LED | `PIN_RED` | D1 | 2 | D1 → 330Ω → LED → GND |
 | Buzzer | `PIN_BUZ` | D4 | 42 | + D4, − GND |

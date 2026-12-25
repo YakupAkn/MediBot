@@ -93,11 +93,11 @@
 #include "secrets.h"
 
 #define FW_NAME    "MediBot"
-#define FW_VERSION "2.1.21"
+#define FW_VERSION "2.1.22"
 
 // kartı burdan seçicen
-//#define BOARD_DENEYAP_1A_V2
-#define BOARD_ESP32_DEVKIT
+#define BOARD_DENEYAP_1A_V2
+//#define BOARD_ESP32_DEVKIT
 // BURDA! BURDA!
 
 #if defined(BOARD_DENEYAP_1A_V2) && defined(BOARD_ESP32_DEVKIT)
@@ -111,6 +111,7 @@
   #define PIN_RED   D1
   #define PIN_BUZ   D4
   #define PIN_BTN   0
+  #define PIN_BAT   A1
   #define LDR_ESIK_VARSAYILAN  500
 #elif defined(BOARD_ESP32_DEVKIT)
   #define BOARD_NAME "ESP32 DevKit"
@@ -119,6 +120,7 @@
   #define PIN_RED   26
   #define PIN_BUZ   27
   #define PIN_BTN   0
+  #define PIN_BAT   35
   #define LDR_ESIK_VARSAYILAN  800
 #else
   #error "bu sefer kartı seçmedin... senle çok işimiz var bence"
@@ -162,6 +164,18 @@ const unsigned long POLL_MAX_MS   = 15000;                   // sunucu yoksa en 
 const int           OUTBOX_MAX    = 8;                       // gönderemediğim mesajlar için kuyruk boyu
 const unsigned long OUTBOX_TTL_MS = 30UL * 60000;            // 30 dk'dan eski mesajı yollamıyorum, bayat olur
 // butonlar (Aldım / 10 dk ertele / Ayarlar) artık sunucuda tanımlı, bizim işimiz yok :)
+
+// pil (1S LiPo): BAT+ --100k-- PIN_BAT --100k-- GND
+const float BAT_BOLUCU    = 2.0f;    // iki direnc esit oldugu icin pil = pin x 2
+const float BAT_KALIBRE   = 1.000f;  // multimetre / cihazin okudugu (orn. 4.10 / 4.05 = 1.012)
+const float BAT_YOK_V     = 2.5f;    // bunun alti: pil takili degil, ekranda gosterme
+const int   BAT_AZ_YUZDE  = 15;      // bu yuzdede uyar
+const int   BAT_NORMAL_YUZDE = 25;   // bunun ustune cikinca uyari yeniden kurulur
+
+float batV = 0;                      // filtrelenmis pil voltaji
+int batYuzde = -1;                   // -1 = pil yok
+bool batAz = false;
+unsigned long lastBatRead = 0;
 
 // NESNELER
 LiquidCrystal_I2C lcd(LCD_ADDR, 16, 2);
@@ -409,6 +423,66 @@ int ldrOku() {
   return (int)(t / 10);
 }
 
+// ===================== pil =====================
+
+float batOkuVolt() {
+  uint32_t t = 0;
+  for (int i = 0; i < 16; i++) t += analogReadMilliVolts(PIN_BAT);
+  return (t / 16) / 1000.0f * BAT_BOLUCU * BAT_KALIBRE;
+}
+
+// LiPo desarj egrisi duz degil, o yuzden tablodan ara deger aliyorum (yaklasik)
+int lipoYuzde(float v) {
+  const float V[] = {3.30, 3.60, 3.70, 3.75, 3.79, 3.83, 3.87, 3.92, 3.98, 4.08, 4.18};
+  const int   Y[] = {   0,    5,   12,   20,   30,   40,   50,   60,   70,   85,  100};
+  if (v <= V[0]) return 0;
+  for (int i = 1; i < 11; i++) {
+    if (v <= V[i]) return Y[i - 1] + (int)((v - V[i - 1]) / (V[i] - V[i - 1]) * (Y[i] - Y[i - 1]));
+  }
+  return 100;
+}
+
+void batGuncelle() {
+  float v = batOkuVolt();
+  if (v < BAT_YOK_V) {
+    batV = 0;
+    batYuzde = -1;
+    batAz = false;
+    return;
+  }
+  batV = (batV < BAT_YOK_V) ? v : batV * 0.8f + v * 0.2f;   // ziplamasin diye yumusatiyorum
+  batYuzde = lipoYuzde(batV);
+  if (!batAz && batYuzde <= BAT_AZ_YUZDE) {
+    batAz = true;
+    say("Pil azaldı (%" + String(batYuzde) + "). Cihazı şarja tak.");
+  } else if (batAz && batYuzde >= BAT_NORMAL_YUZDE) {
+    batAz = false;
+  }
+}
+
+// ikon karakterleri 1..6 (0'i kullanmiyorum, String'i keser)
+void batIkonYukle() {
+  for (int seviye = 0; seviye <= 5; seviye++) {
+    uint8_t g[8];
+    g[0] = 0b01110;                       // pilin basi
+    g[1] = 0b11111;                       // ust kenar
+    for (int r = 2; r <= 6; r++) g[r] = (7 - r <= seviye) ? 0b11111 : 0b10001;
+    g[7] = 0b11111;                       // alt kenar
+    lcd.createChar(seviye + 1, g);
+  }
+}
+
+// ekranin sag ustu icin 5 karakter: ikon + yuzde
+String batYazi() {
+  if (batYuzde < 0) return "     ";
+  char b[8];
+  snprintf(b, sizeof(b), "%3d%%", batYuzde);
+  String s;
+  s += (char)(1 + (batYuzde + 10) / 20);
+  s += b;
+  return s;
+}
+
 String nextAlarmText(const struct tm &t) {
   if (alN == 0) return "Alarm yok";
   int nowM = t.tm_hour * 60 + t.tm_min;
@@ -590,9 +664,10 @@ void startProvisioningMode() {
   // deyip manager'i kapatiyor ve uygulama cihazi hic goremiyor.
   WiFiProv.initProvision(NETWORK_PROV_SCHEME_BLE, NETWORK_PROV_SCHEME_HANDLER_FREE_BTDM, true);
 
-  // initProvision() icindeki WiFi.STA.begin(false) tekrar acmis olabilir; kapat.
-  WiFi.disconnect(true, true);
-  delay(100);
+  // ONEMLI: initProvision() Wi-Fi'yi STA modunda birakir; provisioning
+  // yoneticisi Wi-Fi taramasi icin bu moda ihtiyac duyar. Burada WIFI_OFF
+  // YAPMA (yapilirsa "Failed to set Wi-Fi mode to STA" -> BLE reklami baslamaz).
+  // Kayitli ag silindigi ve oto-baglanma kapali oldugu icin STA bos durur.
 
   if (network_prov_mgr_endpoint_create("custom-config") != ESP_OK) {
     Serial.println("custom-config endpoint olusturulamadi!");
@@ -775,6 +850,7 @@ bool srvEdit(long msgId, const String &text) {
 
 // asıl iş: loop içinde sürekli çağrılıyor. zamanı gelmediyse hiçbir şey yapmadan çıkıyor
 void serverTick(unsigned long now) {
+  if (provActive) return;          // kurulum modu sirasinda sunucu/Wi-Fi trafigi BLE'yi bozmasin
   if (WiFi.status() != WL_CONNECTED || wcActive) return;
   if (now < srvNextAt) return;
   bool ok;
@@ -1103,6 +1179,7 @@ void cmdDurum() {
   }
   m += "\nWiFi: ";
   m += (WiFi.status() == WL_CONNECTED) ? ("bağlı (" + String(WiFi.RSSI()) + " dBm)") : String("yok");
+  if (batYuzde >= 0) m += "\nPil: %" + String(batYuzde) + " (" + String(batV, 2) + " V)";
   m += "\nEşik: " + String(ldrEsik) + " (taban " + String(ldrBase) + ")";
   if (debugMode) m += "\nDebug açık";
   say(m);
@@ -1466,6 +1543,7 @@ void setup() {
   // karşılama ekranı, hoş geldin dostum
   lcd.init();
   lcd.backlight();
+  batIkonYukle();
   lcdLine(0, String(FW_NAME) + " v" FW_VERSION);
   lcdLine(1, "Hosgeldiniz");
   delay(1800);
@@ -1483,6 +1561,7 @@ void setup() {
   devKey = prefs.getString("dkey", "");   // daha önce sunucuya kayıt olduysam anahtarım burada
 
   loadAlarms();
+  batGuncelle();
   lastTaken = prefs.getString("son", "-");
   ldrEsik = constrain(prefs.getInt("esik", LDR_ESIK_VARSAYILAN), 50, 3000);
 
@@ -1644,6 +1723,12 @@ void loop() {
     startAlarm(activeLabel, activeIdx);
   }
 
+  // pili 2 sn'de bir okumak yeter
+  if (now - lastBatRead >= 2000) {
+    lastBatRead = now;
+    batGuncelle();
+  }
+
   // ışık sensörünü 100 ms'de bir okuyorum
   if (now - lastLdrRead > 100) {
     lastLdrRead = now;
@@ -1718,10 +1803,24 @@ void loop() {
   if (now - lastLcd > 500) {
     lastLcd = now;
     char b[17];
-    if (timeOk) sprintf(b, "%02d:%02d:%02d", t.tm_hour, t.tm_min, t.tm_sec);
-    else sprintf(b, "--:--:--");
+    // pil varsa saniyeyi atiyorum, yoksa 16 karaktere sigmiyor
+    if (batYuzde >= 0) {
+      if (timeOk) sprintf(b, "%02d:%02d", t.tm_hour, t.tm_min);
+      else sprintf(b, "--:--");
+    } else {
+      if (timeOk) sprintf(b, "%02d:%02d:%02d", t.tm_hour, t.tm_min, t.tm_sec);
+      else sprintf(b, "--:--:--");
+    }
     // NoNet = wi-fi yok, NoSv = wi-fi var ama sunucuya ulaşamıyorum
-    String l0 = String(b) + (WiFi.status() != WL_CONNECTED ? " NoNet" : (srvOnline ? "  WiFi" : "  NoSv"));
+    const char *ag = WiFi.status() != WL_CONNECTED ? "NoNet" : (srvOnline ? "WiFi" : "NoSv");
+    String l0 = String(b);
+    if (batYuzde >= 0) {
+      l0 += " " + String(ag);
+      while (l0.length() < 11) l0 += ' ';
+      l0 += batYazi();
+    } else {
+      l0 += (strlen(ag) == 5 ? " " : "  ") + String(ag);
+    }
     String l1 = "";
 
     if (provActive && st != ALARM) {
@@ -1768,7 +1867,8 @@ void loop() {
     } else {
       switch (st) {
         case BEKLE:
-          if (timeOk && (now / 3000) % 2 == 1) l1 = nextAlarmText(t);
+          if (batAz && (now / 2000) % 2 == 1) l1 = "PIL AZ! SARJ ET";
+          else if (timeOk && (now / 3000) % 2 == 1) l1 = nextAlarmText(t);
           else l1 = "Son:" + lastTaken;
           break;
         case ALINDI:    l1 = "ALINDI OK"; break;
@@ -1781,6 +1881,24 @@ void loop() {
   }
 
   // sunucu ile konuşma zamanı geldiyse konuş (komut çek, bekleyen mesajları yolla)
+  // seri porttan hizli teshis komutlari (batarya / durum / kurulum)
+  if (Serial.available()) {
+    String sc = Serial.readStringUntil('\n');
+    sc.trim();
+    if (sc.equalsIgnoreCase("batarya") || sc.equalsIgnoreCase("bat")) {
+      batGuncelle();
+      if (batYuzde < 0) Serial.println("Pil: YOK (pin " + String(batOkuVolt(), 2) + " V)");
+      else Serial.println("Pil: %" + String(batYuzde) + " (" + String(batV, 2) + " V)");
+    } else if (sc.equalsIgnoreCase("durum")) {
+      Serial.println("FW: " FW_VERSION " / " BOARD_NAME);
+      Serial.println("WiFi: " + String(WiFi.status() == WL_CONNECTED ? "OK" : "YOK"));
+      Serial.println("Pil: " + (batYuzde < 0 ? String("YOK") : String(batYuzde) + "% " + String(batV, 2) + " V"));
+    } else if (sc.equalsIgnoreCase("kurulum") || sc.equalsIgnoreCase("prov")) {
+      Serial.println("Seri komut -> Kurulum Modu baslatiliyor...");
+      startProvisioningMode();
+    }
+  }
+
   serverTick(now);
   serialCodeTick();
 }

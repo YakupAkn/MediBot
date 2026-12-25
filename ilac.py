@@ -52,7 +52,7 @@ def days_left(m):
 def medinfo(m):
     d = days_left(m)
     name, lead, _ = PRIO[m["oncelik"]]
-    bitis = "bugün" if d <= 0 else f"{dt.date.today() + dt.timedelta(days=d):%d.%m.%Y}"
+    bitis = "bitti" if m["stok"] <= 0 else ("bugün" if d <= 0 else f"{dt.date.today() + dt.timedelta(days=d):%d.%m.%Y}")
     return {"ad": m["ad"], "oncelik": name, "stok": m["stok"], "gun": d, "az": d <= lead,
             "bitis": bitis,
             "son": dt.datetime.fromtimestamp(m["son_alim"]).strftime("%d.%m %H:%M") if m["son_alim"] else "henüz yok"}
@@ -124,7 +124,8 @@ class Meds:
         for m in self.db.all("SELECT * FROM meds"):
             _, lead, viewers = PRIO[m["oncelik"]]
             if days_left(m) <= lead and m["uyari_gunu"] != today:
-                self.notify(m["device_id"], "🔔 Stok uyarısı\n" + summary(m), viewers)
+                baslik = "⛔ Stok bitti" if m["stok"] <= 0 else "🔔 Stok uyarısı"
+                self.notify(m["device_id"], baslik + "\n" + summary(m), viewers)
                 self.db.q("UPDATE meds SET uyari_gunu=? WHERE id=?", (today, m["id"]))
 
     def check_offline(self):

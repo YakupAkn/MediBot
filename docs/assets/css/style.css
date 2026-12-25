@@ -2255,3 +2255,20 @@ html, body { overflow-x: clip; }
 @media (prefers-reduced-motion: reduce) {
   .film:hover .film__frame { transform: none; }
 }
+
+/* ---------- Mobil performans ---------- */
+@media (max-width: 900px) {
+  /* backdrop-filter GPU'da pahali; mobilde duz yari saydam zemin kullan */
+  .nav, .gitwin, .dock, .film__sound, .shot-meta, .pop,
+  header, nav, .card, .stat, .verify, .chart-card, .build, .footer,
+  [class*="backdrop"], [style*="backdrop-filter"] {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  .bg-blob, .glow, .ambient, [class*="blob"] { animation: none !important; filter: none !important; }
+  .section { content-visibility: auto; contain-intrinsic-size: auto 900px; }
+  .label { transition: none !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
