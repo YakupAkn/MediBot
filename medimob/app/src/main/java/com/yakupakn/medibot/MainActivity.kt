@@ -1,6 +1,17 @@
 package com.yakupakn.medibot
 
 import android.os.Bundle
+import androidx.compose.foundation.Canvas
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.ClipOp
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.core.view.WindowCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -40,13 +51,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.yakupakn.medibot.data.MediPrefs
 import com.yakupakn.medibot.provisioning.MediBotProvisioner
@@ -56,7 +62,6 @@ import com.yakupakn.medibot.ui.screens.AlarmListScreen
 import com.yakupakn.medibot.ui.screens.MedsScreen
 import com.yakupakn.medibot.ui.screens.SettingsScreen
 import com.yakupakn.medibot.ui.theme.MediBotTheme
-import com.yakupakn.medibot.ui.theme.themeBackgroundColor
 import kotlinx.coroutines.launch
 import kotlin.math.hypot
 import kotlin.math.max
@@ -109,62 +114,57 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            // Tema değişiminde tıklanan butondan dışa açılan çember animasyonu.
-            val density = LocalDensity.current
-            val configuration = LocalConfiguration.current
-            val screenWidthPx = with(density) { configuration.screenWidthDp.dp.toPx() }
-            val screenHeightPx = with(density) { configuration.screenHeightDp.dp.toPx() }
-            val revealRadius = remember { Animatable(0f) }
+            // Tema değişimi: eski ekranın görüntüsü üstte kalır, tıklanan
+            // butondan büyüyen delikten yeni tema (yazılar dahil) görünür.
+            val snapshotLayer = rememberGraphicsLayer()
+            var oldFrame by remember { mutableStateOf<ImageBitmap?>(null) }
+            val progress = remember { Animatable(0f) }
             var revealOrigin by remember { mutableStateOf(Offset.Zero) }
-            var rootOriginInRoot by remember { mutableStateOf(Offset.Zero) }
-            var pendingDark by remember { mutableStateOf<Boolean?>(null) }
+            var switching by remember { mutableStateOf(false) }
             val scope = rememberCoroutineScope()
 
-            fun changeTheme(dark: Boolean, clickInRoot: Offset) {
-                if (dark == darkTheme || pendingDark != null) return
+            fun changeTheme(dark: Boolean, origin: Offset) {
+                if (dark == darkTheme || switching) return
+                switching = true
                 MediPrefs.saveThemeMode(context, if (dark) "dark" else "light")
-                // Tıklama koordinatı ekran (root) koordinatı; overlay'e göre çevir.
-                val local = clickInRoot - rootOriginInRoot
-                revealOrigin = if (local == Offset.Zero) {
-                    Offset(screenWidthPx / 2f, screenHeightPx / 2f)
-                } else local
-                val maxRadius = max(
-                    hypot(revealOrigin.x, revealOrigin.y),
-                    max(
-                        hypot(screenWidthPx - revealOrigin.x, revealOrigin.y),
-                        max(
-                            hypot(revealOrigin.x, screenHeightPx - revealOrigin.y),
-                            hypot(
-                                screenWidthPx - revealOrigin.x,
-                                screenHeightPx - revealOrigin.y
-                            )
-                        )
-                    )
-                ).toFloat()
-                pendingDark = dark
+                revealOrigin = origin
                 scope.launch {
-                    revealRadius.snapTo(0f)
-                    revealRadius.animateTo(
-                        targetValue = maxRadius,
-                        animationSpec = tween(durationMillis = 550, easing = FastOutSlowInEasing)
-                    )
-                    darkTheme = dark
-                    pendingDark = null
-                    revealRadius.snapTo(0f)
+                    try {
+                        val frame = runCatching { snapshotLayer.toImageBitmap() }.getOrNull()
+                        progress.snapTo(0f)
+                        oldFrame = frame
+                        darkTheme = dark
+                        if (frame != null) {
+                            progress.animateTo(
+                                targetValue = 1f,
+                                animationSpec = tween(durationMillis = 600, easing = FastOutSlowInEasing)
+                            )
+                        }
+                    } finally {
+                        oldFrame = null
+                        switching = false
+                    }
+                }
+            }
+
+            // Durum ve gezinme çubuğu ikonları uygulama temasını izlesin.
+            SideEffect {
+                WindowCompat.getInsetsController(window, window.decorView).apply {
+                    isAppearanceLightStatusBars = !darkTheme
+                    isAppearanceLightNavigationBars = !darkTheme
                 }
             }
 
             MediBotTheme(darkTheme = darkTheme, elderlyMode = elderlyMode) {
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background
-                ) {
-                    Box(
+                Box(modifier = Modifier.fillMaxSize()) {
+                    Surface(
                         modifier = Modifier
                             .fillMaxSize()
-                            .onGloballyPositioned { coords ->
-                                rootOriginInRoot = coords.boundsInRoot().topLeft
-                            }
+                            .drawWithContent {
+                                snapshotLayer.record { this@drawWithContent.drawContent() }
+                                drawLayer(snapshotLayer)
+                            },
+                        color = MaterialTheme.colorScheme.background
                     ) {
                         RootTabs(
                             darkTheme = darkTheme,
@@ -175,20 +175,19 @@ class MainActivity : ComponentActivity() {
                                 MediPrefs.saveElderlyMode(context, enabled)
                             }
                         )
-                        val targetDark = pendingDark
-                        if (targetDark != null) {
-                            val revealColor = themeBackgroundColor(targetDark, elderlyMode)
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .drawBehind {
-                                        drawCircle(
-                                            color = revealColor,
-                                            radius = revealRadius.value,
-                                            center = revealOrigin
-                                        )
-                                    }
+                    }
+                    oldFrame?.let { frame ->
+                        Canvas(modifier = Modifier.fillMaxSize()) {
+                            val maxRadius = hypot(
+                                max(revealOrigin.x, size.width - revealOrigin.x),
+                                max(revealOrigin.y, size.height - revealOrigin.y)
                             )
+                            val hole = Path().apply {
+                                addOval(Rect(center = revealOrigin, radius = maxRadius * progress.value))
+                            }
+                            clipPath(hole, clipOp = ClipOp.Difference) {
+                                drawImage(frame)
+                            }
                         }
                     }
                 }

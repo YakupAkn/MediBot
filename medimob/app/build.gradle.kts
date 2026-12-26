@@ -11,8 +11,8 @@ android {
         applicationId = "com.yakupakn.medibot"
         minSdk = 26
         targetSdk = 36
-        versionCode = 46
-        versionName = "1.3.46"
+        versionCode = 49
+        versionName = "1.3.49"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

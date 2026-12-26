@@ -101,6 +101,36 @@ ACTIVITY_LOCK = threading.Lock()
 TG_STATE = {"ok": None, "last_ok": 0, "error": ""}
 
 
+# Terminal logu: paneldeki canlı akışın renkli kopyası
+if os.name == "nt":
+    os.system("")   # Windows terminalinde ANSI renklerini aç
+LOG_STYLE = {   # tur: (etiket, RGB) -> dashboard.html renkleri
+    "telegram": ("TELEGRAM", "143;180;255"),
+    "device": ("CİHAZ", "63;240;196"),
+    "event": ("OLAY", "63;240;196"),
+    "register": ("KAYIT", "255;181;107"),
+    "taken": ("TELEFON", "147;168;176"),
+    "error": ("HATA", "255;107;122"),
+}
+
+
+def console_log(kind, text, who, device):
+    """Log basılamasa bile sunucu akışı bozulmaz."""
+    try:
+        def clean(v, n):   # satır sonu ve kontrol karakterlerini temizle
+            return "".join(c for c in " ".join(str(v).split()) if c.isprintable())[:n]
+        label, rgb = LOG_STYLE.get(kind, (clean(kind, 16).upper(), "147;168;176"))
+        who, device = clean(who, 60), clean(device, 40)
+        line = (f"\033[38;2;111;133;141m{time.strftime('%H:%M:%S')}\033[0m  "
+                f"\033[1;38;2;{rgb}m{label:<8}\033[0m  "
+                + (f"\033[1m{who}:\033[0m " if who else "")
+                + clean(text, 240)
+                + (f"  \033[38;2;111;133;141m{device}\033[0m" if device else ""))
+        print(line, flush=True)
+    except Exception:
+        pass
+
+
 def activity(kind, text, who="", device="", level="info"):
     """Panele kısa bir olay ekle. Gizli bilgi / anahtar yazılmaz."""
     with ACTIVITY_LOCK:
@@ -112,6 +142,7 @@ def activity(kind, text, who="", device="", level="info"):
             "device": str(device)[:40],
             "level": str(level)[:10],
         })
+    console_log(str(kind), text, who, device)
 
 
 
